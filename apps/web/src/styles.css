@@ -219,3 +219,7 @@ output { font-weight: 700; }
   .row input { display: none; }
   .row { grid-template-columns: 3.6rem minmax(0, 1fr) auto; }
 }
+
+.field { display: grid; gap: 0.35rem; }
+.field .seg { margin-right: 0; justify-self: start; }
+.field small { color: var(--muted); }

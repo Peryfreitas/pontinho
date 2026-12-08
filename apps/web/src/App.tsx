@@ -82,13 +82,15 @@ export default function App() {
   const [heightCm, setHeight] = usePersisted('pontinho.height', 25);
   const [yarn, setYarn] = usePersisted<YarnClass>('pontinho.yarn', 'amigurumi');
   const [hookMm, setHook] = usePersisted('pontinho.hook', 2);
+  const [proportions, setProportions] = usePersisted<'chibi' | 'classic'>('pontinho.proportions', 'chibi');
   const [view, setView] = usePersisted<'one' | 'all'>('pontinho.view', 'one');
   const [active, setActive] = useState(0);
   const [copied, setCopied] = useState(false);
 
   const t = (k: UIKey, p?: Record<string, string | number>) => (p ? fill(UI[lang][k], p) : UI[lang][k]);
   const r = useMemo(() => new Renderer(lang, PALETTE), [lang]);
-  const character = CHARACTERS.find((c) => c.id === charId) ?? CHARACTERS[0];
+  const picked = CHARACTERS.find((c) => c.id === charId) ?? CHARACTERS[0];
+  const character = useMemo(() => ({ ...picked, proportions }), [picked, proportions]);
 
   useEffect(() => {
     document.documentElement.lang = lang === 'pt' ? 'pt-BR' : 'en-US';
@@ -255,6 +257,17 @@ export default function App() {
             ))}
             {mode !== 'my_base' && (
               <div className="fields">
+                <div className="field">
+                  <span id="prop-label">{t('proportions')}</span>
+                  <div className="seg" role="group" aria-labelledby="prop-label">
+                    {(['chibi', 'classic'] as const).map((v) => (
+                      <button key={v} type="button" className={proportions === v ? 'on' : ''} aria-pressed={proportions === v} onClick={() => setProportions(v)}>
+                        {t(v === 'chibi' ? 'propChibi' : 'propClassic')}
+                      </button>
+                    ))}
+                  </div>
+                  <small>{t(proportions === 'chibi' ? 'propChibiHint' : 'propClassicHint')}</small>
+                </div>
                 <label>
                   <span>{t('height')}: <output>{heightCm} cm</output></span>
                   <input type="range" min={12} max={45} step={1} value={heightCm} onChange={(e) => setHeight(Number(e.target.value))} />

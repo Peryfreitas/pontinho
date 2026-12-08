@@ -148,10 +148,43 @@ describe('any size, yarn and selection', () => {
 
   it('always produces valid, renderable recipes', () => {
     fc.assert(
-      fc.property(fc.constantFrom(...CHARACTERS), fc.subarray(ALL, { minLength: 1 }), fit, (character, selection, f) => {
-        check({ character, palette: PALETTE, selection, fit: f });
+      fc.property(fc.constantFrom(...CHARACTERS), fc.constantFrom('chibi' as const, 'classic' as const), fc.subarray(ALL, { minLength: 1 }), fit, (character, proportions, selection, f) => {
+        check({ character: { ...character, proportions }, palette: PALETTE, selection, fit: f });
       }),
       { numRuns: 300 },
     );
+  });
+});
+
+describe('proportions', () => {
+  const dims = (ch: CharacterSpec, heightCm: number, gauge?: Fit extends infer F ? F extends { gauge?: infer G } ? G : never : never) =>
+    generate({ character: ch, palette: PALETTE, selection: [{ kind: 'entire' }], fit: { mode: 'whole_character', heightCm, gauge } }).dims;
+
+  it('keeps her chibi template unless classic is asked for', () => {
+    for (const ch of CHARACTERS)
+      for (const h of [12, 20, 25, 35, 45]) expect(dims({ ...ch, proportions: 'chibi' }, h)).toEqual(dims(ch, h));
+  });
+
+  it('gives classic dolls a body almost as wide as the head, and the chibi a much narrower one', () => {
+    for (const h of [18, 25, 32, 40]) {
+      const chibi = dims(FOOTBALL_PLAYER, h);
+      const classic = dims({ ...FOOTBALL_PLAYER, proportions: 'classic', headShape: 'round' }, h);
+      expect(chibi.body.max / chibi.head.max).toBeLessThan(0.65);
+      expect(classic.body.max / classic.head.max).toBeGreaterThan(0.7); // the study's classic boundary (body ÷ head > 0.70)
+      expect(classic.arm.sts).toBeLessThanOrEqual(classic.leg.sts);
+    }
+  });
+
+  it('grows a classic doll with its height', () => {
+    const at = (h: number) => dims({ ...FOREST_GIRL, proportions: 'classic' }, h, { yarn: 'amigurumi', hookMm: 2.5 });
+    const a = at(20);
+    const b = at(35);
+    expect(b.head.max).toBeGreaterThan(a.head.max);
+    expect(b.leg.rows).toBeGreaterThan(a.leg.rows);
+    expect(b.body.rows).toBeGreaterThan(a.body.rows);
+  });
+
+  it('generates valid classic demo projects in both languages', () => {
+    for (const d of DEMO_PROJECTS) check({ ...d.project, character: { ...d.project.character, proportions: 'classic' } });
   });
 });

@@ -7,6 +7,7 @@
  */
 import type { Gauge, YarnClass } from './types';
 import type { GaugeInput } from './spec';
+import type { Calibration } from './calibration';
 
 const ROW_CM_PER_HOOK_MM: Record<YarnClass, number> = {
   fine_cotton: 0.12,
@@ -30,9 +31,12 @@ export const DEFAULT_GAUGE: GaugeInput = { yarn: 'amigurumi', hookMm: 2.0 };
 
 const r3 = (x: number) => Math.round(x * 1000) / 1000;
 
-export function makeGauge(input: GaugeInput = DEFAULT_GAUGE): Gauge {
-  const rowCm = input.rowCm ?? r3(ROW_CM_PER_HOOK_MM[input.yarn] * input.hookMm);
-  const stitchCm = input.stitchCm ?? r3(rowCm * WIDTH_TO_HEIGHT);
+/** The physical gauge (v0's constants), unless a calibration under study brings its own. */
+export const V0_ROW_CM_PER_HOOK_MM: Readonly<Record<YarnClass, number>> = ROW_CM_PER_HOOK_MM;
+
+export function makeGauge(input: GaugeInput = DEFAULT_GAUGE, cal?: Pick<Calibration, 'rowCmPerHookMm' | 'widthToHeight'>): Gauge {
+  const rowCm = input.rowCm ?? r3((cal?.rowCmPerHookMm ?? ROW_CM_PER_HOOK_MM)[input.yarn] * input.hookMm);
+  const stitchCm = input.stitchCm ?? r3(rowCm * (cal?.widthToHeight ?? WIDTH_TO_HEIGHT));
   if (!(rowCm > 0 && stitchCm > 0)) throw new RangeError('gauge must be positive');
   return { yarn: input.yarn, hookMm: input.hookMm, rowCm, stitchCm, metersPerGram: METERS_PER_GRAM[input.yarn] };
 }

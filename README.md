@@ -12,6 +12,7 @@ It runs entirely in the browser. There is no server, no account and no AI servic
   - Generates one recipe per part: head, hair, body, arms, legs, clothes, headwear, accessories, details. It also writes a cover and an assembly recipe.
   - Three fit modes: an entire character at a chosen size, parts for her own base, or stand-alone pieces.
   - Every round is recounted, and every join between parts is checked.
+  - Two proportion styles: **chibi** (the default: big head, small body) and **classic** (body nearly as wide as the head). The classic numbers were calibrated on free doll patterns from the web and checked on patterns kept out of the fit; chibi is unchanged.
 - **Web app: playground.**
   - Example characters only; picture upload comes in Phase 3.
   - Tickable rounds, print, and download as text.
@@ -43,7 +44,8 @@ The app is published with GitHub Pages. Every push to `main` runs `.github/workf
 | Path | What it is |
 |---|---|
 | `packages/engine/src/spec.ts` | What a character is made of (outfit, face, hair, garments, headwear, accessories, details) and what is being asked for |
-| `packages/engine/src/dims.ts` | Shared sizes: the standing-chibi proportions, or her own base's numbers |
+| `packages/engine/src/dims.ts` | Shared sizes: the standing-chibi proportions, the classic ratios, or her own base's numbers |
+| `packages/engine/src/calibration.ts` | Fitted constants for the classic proportions |
 | `packages/engine/src/geometry.ts` | Shapes → stitch counts (classic sphere, outline lathe, eye sizes) |
 | `packages/engine/src/distribute.ts` | Stitch arithmetic: spreading increases and decreases the way patterns write them |
 | `packages/engine/src/parts/` | One generator per kind of part |

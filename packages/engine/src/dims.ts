@@ -4,7 +4,8 @@
  */
 import type { Base, Dims, Gauge } from './types';
 import { makeGauge } from './gauge';
-import { clamp, decreaseTo, eyeSizeFor, halfPerimeter, increaseTo, round6, roundEven } from './geometry';
+import { clamp, decreaseTo, eyeSizeFor, eyeSizeFromCurve, halfPerimeter, increaseTo, round6, roundEven } from './geometry';
+import type { Calibration } from './calibration';
 
 /** Proportions of her standing chibi (from her finished dolls: head ≈ ⅓ of the height, wide oval head). */
 export const STANDING_CHIBI = {
@@ -35,6 +36,7 @@ function eyes(max: number, incRows: number, plainRows: number, rows: number, eye
   };
 }
 
+/** Her standing chibi (the default): unchanged since the first version — the web data had too few chibi dolls to beat it. */
 export function dimsFromTemplate(heightCm: number, gauge: Gauge, headShape: 'round' | 'wide_oval'): Dims {
   const P = STANDING_CHIBI;
   const g = gauge;
@@ -78,6 +80,69 @@ export function dimsFromTemplate(heightCm: number, gauge: Gauge, headShape: 'rou
       start: bodyStart,
       max: bodyMax,
       rows: bodyRows,
+      neck,
+      neckRows,
+      waistRow: growRows + Math.max(2, Math.round(plainBody * 0.42)),
+      armRow: growRows + plainBody,
+    },
+    arm: { sts: armSts, rows: armRows, hand, handRows, attach: 'joined' },
+    leg: { sts: legSts, rows: legRows, foot, footRows, bridge, join: 'joined', standing: true },
+  };
+}
+
+function ratioEyes(cal: Calibration, max: number, incRows: number, plainRows: number, rows: number) {
+  const e = clamp(Math.round(rows * cal.eyeLineFromTop), incRows + 1, incRows + plainRows - 1);
+  return { eyeRows: [e, e + 1] as [number, number], eyeGap: Math.max(4, Math.round(max * cal.eyeGapShare)), eyeMm: eyeSizeFromCurve(max, cal.eyeA, cal.eyeB) };
+}
+
+/**
+ * Ratio template ("classic doll" proportions, fitted to free patterns in a calibration study kept outside this repo). The height only sets
+ * the head's widest round (through the head's share of the height and the gauge); every other count follows from the
+ * head with the calibration's ratios, so a doll keeps the proportions designers use whatever yarn she picks.
+ */
+export function dimsFromRatios(heightCm: number, gauge: Gauge, headShape: 'round' | 'wide_oval', cal: Calibration): Dims {
+  const g = gauge;
+  const oval = headShape === 'wide_oval';
+  // Head (front view: width × height); the round's circumference follows the width.
+  const hHead = cal.headShare * heightCm;
+  const wHead = oval ? cal.wideOvalAspect * hHead : hHead;
+  const headMax = Math.max(24, round6((Math.PI * wHead) / g.stitchCm));
+  // Body, neck and legs from the head.
+  const bodyMax = Math.max(18, round6(headMax * cal.bodyToHead));
+  const bridge = Math.max(2, Math.round(bodyMax * cal.bridgeToBody));
+  const legSts = clamp(Math.round(bodyMax * cal.legToBody), 6, bodyMax / 2 - bridge);
+  const bodyStart = 2 * (legSts + bridge);
+  const neck = Math.max(8, roundEven(bodyMax * cal.neckToBody));
+  const neckRows = Math.max(2, Math.round(0.9 / g.rowCm));
+  const growRows = bodyMax > bodyStart ? increaseTo(bodyStart, bodyMax).length : 0;
+  const shoulderRows = decreaseTo(bodyMax, neck).length;
+  // Total body rounds include the joining round.
+  const plainBody = Math.max(3, Math.round(headMax * cal.bodyRowsPerHead) - 1 - growRows - shoulderRows - neckRows);
+  // Head rounds.
+  const incRows = headMax / 6;
+  const plainRows = Math.max(2, Math.round(cal.headPlainPerInc * incRows * (oval ? cal.wideOvalPlain : 1)));
+  const headRows = incRows + plainRows + decreaseTo(headMax, neck).length;
+  // Legs and feet: total rounds per leg include the shoe.
+  const foot = round6(Math.max(legSts * cal.footToLeg, legSts + 6));
+  const footRows = Math.max(2, Math.round(0.9 / g.rowCm));
+  const legPre = 1 + increaseTo(6, foot).length + 1 + footRows + decreaseTo(foot, legSts).length;
+  const legRows = Math.max(3, Math.round(headMax * cal.legRowsPerHead) - legPre);
+  // Arms: total rounds per arm include the hand.
+  const armSts = Math.max(6, roundEven(legSts * cal.armToLeg));
+  const hand = armSts + Math.max(0, 2 * Math.round(cal.handPlus / 2));
+  const handRows = Math.max(2, Math.round(0.8 / g.rowCm));
+  const armPre = 1 + increaseTo(6, hand).length + handRows + (hand > armSts ? decreaseTo(hand, armSts).length : 0);
+  const armRows = Math.max(3, Math.round(headMax * cal.armRowsPerHead) - armPre);
+
+  return {
+    source: 'template',
+    heightCm,
+    gauge: g,
+    head: { shape: headShape, max: headMax, incRows, plainRows, neck, rows: headRows, ...ratioEyes(cal, headMax, incRows, plainRows, headRows) },
+    body: {
+      start: bodyStart,
+      max: bodyMax,
+      rows: growRows + plainBody + shoulderRows + neckRows,
       neck,
       neckRows,
       waistRow: growRows + Math.max(2, Math.round(plainBody * 0.42)),

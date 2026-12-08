@@ -8,7 +8,8 @@
 import type { Dims, Localized, Materials, Msg, PaletteColor, Recipe } from './types';
 import type { Fit, Project } from './spec';
 import { DEFAULT_GAUGE, gaugeForHook, makeGauge } from './gauge';
-import { dimsFromBase, dimsFromTemplate } from './dims';
+import { dimsFromBase, dimsFromRatios, dimsFromTemplate } from './dims';
+import { CLASSIC } from './calibration';
 import { m } from './build';
 import { type Ctx, type RecipeDraft, bodyLayout, draft } from './parts/ctx';
 import { headRecipe, hairRecipe } from './parts/head';
@@ -41,8 +42,11 @@ export interface Output {
 function resolveDims(p: Project): Dims {
   const f = p.fit;
   if (f.mode === 'my_base') return dimsFromBase(f.base);
-  const g = makeGauge(f.gauge ?? DEFAULT_GAUGE);
-  return dimsFromTemplate(f.mode === 'whole_character' ? f.heightCm : (f.heightCm ?? 20), g, p.character.headShape);
+  // A calibration under study (training scripts) or the classic-doll proportions use the ratio template.
+  const cal = p.options?.calibration ?? (p.character.proportions === 'classic' ? CLASSIC : undefined);
+  const g = makeGauge(f.gauge ?? DEFAULT_GAUGE, cal);
+  const heightCm = f.mode === 'whole_character' ? f.heightCm : (f.heightCm ?? 20);
+  return cal ? dimsFromRatios(heightCm, g, p.character.headShape, cal) : dimsFromTemplate(heightCm, g, p.character.headShape);
 }
 
 interface Selection {

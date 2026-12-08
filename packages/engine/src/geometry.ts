@@ -127,3 +127,11 @@ export function eyeSizeFor(headMax: number, bigger = 0): number {
   for (let i = 0; i < EYE_SIZES.length; i++) if (Math.abs(EYE_SIZES[i] - mm) < Math.abs(EYE_SIZES[idx] - mm)) idx = i;
   return EYE_SIZES[clamp(idx + bigger, 0, EYE_SIZES.length - 1)];
 }
+
+/** Safety-eye size from a fitted curve mm ≈ a · headMax^b, as the nearest stock size (ratio template). */
+export function eyeSizeFromCurve(headMax: number, a: number, b: number): number {
+  const mm = a * Math.pow(headMax, b);
+  let idx = 0;
+  for (let i = 0; i < EYE_SIZES.length; i++) if (Math.abs(EYE_SIZES[i] - mm) < Math.abs(EYE_SIZES[idx] - mm)) idx = i;
+  return EYE_SIZES[idx];
+}

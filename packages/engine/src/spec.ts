@@ -4,6 +4,7 @@
  * Colours are palette ids.
  */
 import type { Base, Localized, PaletteColor, YarnClass } from './types';
+import type { Calibration } from './calibration';
 
 export interface OutfitSpec {
   skin: string;
@@ -93,6 +94,8 @@ export interface CharacterSpec {
   id: string;
   name: Localized;
   template: 'chibi_standing';
+  /** Chibi (big head, her style; default) or classic doll proportions (fitted to free patterns). */
+  proportions?: 'chibi' | 'classic';
   headShape: 'round' | 'wide_oval';
   outfit: OutfitSpec;
   face: FaceSpec;
@@ -129,5 +132,6 @@ export interface Project {
   palette: PaletteColor[];
   selection: PartRequest[];
   fit: Fit;
-  options?: { forBaby?: boolean };
+  /** `calibration` swaps the template's constants (used to compare engine versions). */
+  options?: { forBaby?: boolean; calibration?: Calibration };
 }

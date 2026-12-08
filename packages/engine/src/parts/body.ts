@@ -77,7 +77,8 @@ export function legLayout(c: Ctx) {
   const wall = Array<number>(1 + d.footRows).fill(d.foot);
   const top = decreaseTo(d.foot, d.sts);
   const shoeEnd = foot.length + wall.length + top.length;
-  const bootRows = o.boot?.rows ?? 0;
+  // A boot can't be taller than the leg it covers (short legs of small classic dolls): keep one leg round above it.
+  const bootRows = Math.min(o.boot?.rows ?? 0, Math.max(0, d.rows - 1));
   const sockRows = o.socks ? 2 : 0;
   const tube = Array<number>(d.rows).fill(d.sts);
   const counts = [...foot, ...wall, ...top, ...tube];
