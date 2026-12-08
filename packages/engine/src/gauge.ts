@@ -1,0 +1,60 @@
+/**
+ * Gauge model: how big one single-crochet stitch is for a yarn × hook.
+ * Seeded from the library's calibration (analysis §8):
+ *   ≈0.21 cm/round at 1.75 mm fine cotton · 0.26 at 2 mm cotton · 0.29–0.40 at 2–2.5 mm amigurumi yarn ·
+ *   0.41 at 3 mm worsted · 0.8–0.9 at 4 mm chenille; stitch width ≈ height (≈ 0.40 × 0.40 cm in one of her patterns).
+ * Her own calibration disc replaces these numbers.
+ */
+import type { Gauge, YarnClass } from './types';
+import type { GaugeInput } from './spec';
+
+const ROW_CM_PER_HOOK_MM: Record<YarnClass, number> = {
+  fine_cotton: 0.12,
+  amigurumi: 0.15,
+  worsted: 0.137,
+  chenille: 0.21,
+};
+
+/** Typical metres per gram for each yarn class. */
+const METERS_PER_GRAM: Record<YarnClass, number> = {
+  fine_cotton: 3.4,
+  amigurumi: 2.0,
+  worsted: 1.8,
+  chenille: 1.1,
+};
+
+/** Stitch width ÷ stitch height for tight amigurumi single crochet. */
+const WIDTH_TO_HEIGHT = 1.05;
+
+export const DEFAULT_GAUGE: GaugeInput = { yarn: 'amigurumi', hookMm: 2.0 };
+
+const r3 = (x: number) => Math.round(x * 1000) / 1000;
+
+export function makeGauge(input: GaugeInput = DEFAULT_GAUGE): Gauge {
+  const rowCm = input.rowCm ?? r3(ROW_CM_PER_HOOK_MM[input.yarn] * input.hookMm);
+  const stitchCm = input.stitchCm ?? r3(rowCm * WIDTH_TO_HEIGHT);
+  if (!(rowCm > 0 && stitchCm > 0)) throw new RangeError('gauge must be positive');
+  return { yarn: input.yarn, hookMm: input.hookMm, rowCm, stitchCm, metersPerGram: METERS_PER_GRAM[input.yarn] };
+}
+
+/** Same yarn with another hook (garments use the doll's hook + 0.75 mm). */
+export function gaugeForHook(g: Gauge, hookMm: number): Gauge {
+  const f = hookMm / g.hookMm;
+  return { ...g, hookMm, rowCm: r3(g.rowCm * f), stitchCm: r3(g.stitchCm * f) };
+}
+
+/**
+ * Calibration disc: she crochets a flat disc (MR 6, +6 per round) of `rounds` rounds,
+ * ending with `lastCount` stitches, and measures its diameter.
+ * Each round adds one row height to the radius; the last round's length is lastCount stitches.
+ */
+export function gaugeFromDisc(yarn: YarnClass, hookMm: number, rounds: number, lastCount: number, diameterCm: number): Gauge {
+  const rowCm = diameterCm / 2 / rounds;
+  const stitchCm = (Math.PI * diameterCm) / lastCount;
+  return makeGauge({ yarn, hookMm, rowCm: r3(rowCm), stitchCm: r3(stitchCm) });
+}
+
+/** Yarn used by one single crochet, cm (≈ 9 × stitch height for tight amigurumi work). */
+export function yarnPerStitchCm(g: Gauge): number {
+  return 9 * g.rowCm;
+}

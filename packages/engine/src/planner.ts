@@ -1,0 +1,190 @@
+/**
+ * Planner: Project (what she asked for) → recipes in working order, validated, with materials and a cover sheet.
+ *
+ * Order follows the dependency rule from the library: anything crocheted into or trapped by another part
+ * comes first (legs → arms → body), the face goes in before closing, hair after the face, then clothes,
+ * headwear, accessories and details, and finally assembly.
+ */
+import type { Dims, Localized, Materials, Msg, PaletteColor, Recipe } from './types';
+import type { Fit, Project } from './spec';
+import { DEFAULT_GAUGE, gaugeForHook, makeGauge } from './gauge';
+import { dimsFromBase, dimsFromTemplate } from './dims';
+import { m } from './build';
+import { type Ctx, type RecipeDraft, bodyLayout, draft } from './parts/ctx';
+import { headRecipe, hairRecipe } from './parts/head';
+import { armLayout, armsRecipe, bodyRecipe, colourPlanRecipe, legLayout, legsRecipe } from './parts/body';
+import { accessoryRecipe, detailRecipe, garmentRecipe, headwearRecipe } from './parts/items';
+import { estimate } from './estimate';
+import { type Issue, validateProject } from './validate';
+import { classicCounts } from './geometry';
+
+export interface Cover {
+  name: Localized;
+  fit: Fit['mode'];
+  heightCm: number;
+  baseName?: string;
+  gauge: Dims['gauge'];
+  order: { id: string; title: Msg; minutes: number }[];
+  totals: Materials;
+  minutes: number;
+  notCrochet: Localized[];
+}
+
+export interface Output {
+  dims: Dims;
+  recipes: Recipe[];
+  cover: Cover;
+  issues: Issue[];
+  palette: PaletteColor[];
+}
+
+function resolveDims(p: Project): Dims {
+  const f = p.fit;
+  if (f.mode === 'my_base') return dimsFromBase(f.base);
+  const g = makeGauge(f.gauge ?? DEFAULT_GAUGE);
+  return dimsFromTemplate(f.mode === 'whole_character' ? f.heightCm : (f.heightCm ?? 20), g, p.character.headShape);
+}
+
+interface Selection {
+  head: boolean; hair: boolean; body: boolean; arms: boolean; legs: boolean;
+  garments: Set<string>; headwear: Set<string>; accessories: Set<string>; details: Set<string>;
+  entire: boolean;
+}
+
+function expand(p: Project): Selection {
+  const ch = p.character;
+  const s: Selection = { head: false, hair: false, body: false, arms: false, legs: false, garments: new Set(), headwear: new Set(), accessories: new Set(), details: new Set(), entire: false };
+  const all = <T extends { id: string }>(xs: T[], set: Set<string>, id?: string) => xs.forEach((x) => (!id || x.id === id) && set.add(x.id));
+  for (const r of p.selection) {
+    switch (r.kind) {
+      case 'entire':
+        s.entire = s.head = s.body = s.arms = s.legs = true;
+        s.hair = !!ch.hair;
+        all(ch.garments, s.garments);
+        all(ch.headwear, s.headwear);
+        all(ch.accessories, s.accessories);
+        all(ch.details, s.details);
+        break;
+      case 'head': case 'hair': case 'body': case 'arms': case 'legs':
+        s[r.kind] = r.kind === 'hair' ? !!ch.hair : true;
+        break;
+      case 'garment': all(ch.garments, s.garments, r.id); break;
+      case 'headwear': all(ch.headwear, s.headwear, r.id); break;
+      case 'accessory': all(ch.accessories, s.accessories, r.id); break;
+      case 'detail': all(ch.details, s.details, r.id); break;
+    }
+  }
+  return s;
+}
+
+function assemblyRecipe(c: Ctx, s: Selection, recipes: RecipeDraft[]): RecipeDraft {
+  const notes: Msg[] = [];
+  const has = (id: string) => recipes.some((r) => r.id === id);
+  if (s.legs && s.body && c.legsJoined) notes.push(m('asm_legs_body'));
+  if (s.legs && !c.legsJoined) notes.push(m('asm_legs_sew'));
+  if (s.arms) notes.push(c.armsJoined && s.body ? m('asm_arms_joined') : m('asm_arms_sew'));
+  if (recipes.some((r) => r.pieces.some((p) => p.id === 'neck_roll'))) notes.push(m('asm_neck_roll_first'));
+  if (s.head && (s.body || c.fitMode === 'my_base')) notes.push(c.headSocket ? m('asm_head_socket') : m('asm_head_sew'));
+  if (has('hair')) notes.push(m('asm_hair'));
+  if (recipes.some((r) => r.kind === 'garment' || r.kind === 'headwear' || r.kind === 'accessory' || r.kind === 'detail')) notes.push(m('asm_items'));
+  if (c.dims.leg.standing && !c.forBaby && (s.legs || c.fitMode === 'my_base')) notes.push(m('asm_standing'));
+  if (c.ch.notCrochet.length) notes.push(m('asm_not_crochet'));
+  const placements = recipes.flatMap((r) => r.placements);
+  return draft('assembly', 'assembly', m('recipe_assembly'), c.dims.gauge.hookMm, { notes, placements });
+}
+
+export function generate(p: Project): Output {
+  const dims = resolveDims(p);
+  const s = expand(p);
+  const ch = p.character;
+  const mode = p.fit.mode;
+  const topSpec = ch.garments.find((g) => g.type === 'top');
+  const c: Ctx = {
+    dims,
+    ch,
+    fitMode: mode,
+    make: { head: s.head, hair: s.hair, body: s.body, arms: s.arms, legs: s.legs },
+    legsJoined: mode === 'my_base' ? dims.leg.join === 'joined' : mode === 'whole_character' && s.body && s.legs,
+    armsJoined: mode === 'my_base' ? dims.arm.attach === 'joined' : mode === 'whole_character' && s.body && s.arms,
+    headSocket: mode === 'my_base' ? dims.head.neck > 0 : mode === 'whole_character' && s.head && s.body,
+    integratedTop: topSpec?.integrated !== false && (s.body || mode === 'my_base'),
+    hasHairCap: ch.hair?.technique === 'cap' || ch.hair?.technique === 'loop_fur',
+    forBaby: !!p.options?.forBaby,
+    garmentGauge: gaugeForHook(dims.gauge, dims.gauge.hookMm + 0.75),
+  };
+
+  const drafts: RecipeDraft[] = [];
+  if (s.legs) drafts.push(legsRecipe(c));
+  if (s.arms) drafts.push(armsRecipe(c));
+  if (s.body) drafts.push(bodyRecipe(c));
+  if (mode === 'my_base' && !s.body && (s.entire || s.garments.size > 0 || s.details.size > 0)) drafts.push(colourPlanRecipe(c));
+  if (s.head) drafts.push(headRecipe(c));
+  if (s.hair) {
+    const h = hairRecipe(c);
+    if (h) drafts.push(h);
+  }
+  for (const gs of ch.garments) if (s.garments.has(gs.id)) {
+    const r = garmentRecipe(c, gs);
+    if (r) drafts.push(r);
+  }
+  for (const hs of ch.headwear) if (s.headwear.has(hs.id)) drafts.push(headwearRecipe(c, hs));
+  for (const as of ch.accessories) if (s.accessories.has(as.id)) drafts.push(accessoryRecipe(c, as));
+  for (const ds of ch.details) if (s.details.has(ds.id)) drafts.push(detailRecipe(c, ds));
+  const crocheted = drafts.filter((d) => d.kind !== 'colour_plan');
+  if (s.entire || crocheted.length > 1) drafts.push(assemblyRecipe(c, s, drafts));
+
+  // Reference rows for parts not generated in this run (her base, or parts of the project made separately).
+  const L = bodyLayout(c, ch.garments.some((g) => g.type === 'skirt'));
+  const ref = {
+    counts: {
+      head: classicCounts(dims.head.max, dims.head.plainRows, c.headSocket ? dims.head.neck : 6),
+      body: L.counts,
+      leg: legLayout(c).counts,
+      arm: armLayout(c).counts,
+    },
+  };
+  const pieces = drafts.flatMap((d) => d.pieces);
+  const placements = drafts.filter((d) => d.kind !== 'assembly').flatMap((d) => d.placements);
+  const issues = validateProject(pieces, placements, ref);
+
+  const recipes: Recipe[] = drafts.map((d) => {
+    const { eyes: _e, extras: _x, extraYarnCm: _y, ...rest } = d;
+    return { ...rest, ...estimate(d, dims.gauge) };
+  });
+
+  const totals: Materials = { hookMm: dims.gauge.hookMm, yarn: {}, stuffingG: 0, extras: [] };
+  const seen = new Set<string>();
+  for (const r of recipes) {
+    for (const [col, g] of Object.entries(r.materials.yarn)) totals.yarn[col] = (totals.yarn[col] ?? 0) + g;
+    totals.stuffingG += r.materials.stuffingG;
+    if (r.materials.eyesMm) {
+      totals.eyesMm = r.materials.eyesMm;
+      totals.eyesPairs = (totals.eyesPairs ?? 0) + (r.materials.eyesPairs ?? 0);
+    }
+    for (const x of r.materials.extras) {
+      const k = JSON.stringify(x);
+      if (!seen.has(k)) totals.extras.push(x);
+      seen.add(k);
+    }
+  }
+  const hooks = [...new Set(recipes.map((r) => r.hookMm))];
+  if (hooks.length > 1) totals.extras.unshift(m('extra_second_hook', { mm: Math.max(...hooks) }));
+
+  return {
+    dims,
+    recipes,
+    issues,
+    palette: p.palette,
+    cover: {
+      name: ch.name,
+      fit: mode,
+      heightCm: dims.heightCm,
+      baseName: dims.baseName,
+      gauge: dims.gauge,
+      order: recipes.filter((r) => r.kind !== 'assembly').map((r) => ({ id: r.id, title: r.title, minutes: r.minutes })),
+      totals,
+      minutes: recipes.reduce((a, r) => a + r.minutes, 0),
+      notCrochet: ch.notCrochet,
+    },
+  };
+}

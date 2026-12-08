@@ -1,0 +1,11 @@
+export * from './types';
+export * from './spec';
+export { makeGauge, gaugeForHook, gaugeFromDisc, DEFAULT_GAUGE } from './gauge';
+export { measure, transition, flatTransition } from './distribute';
+export { classicCounts, latheCounts, circleProfile, footballProfile, eyeSizeFor, halfPerimeter } from './geometry';
+export { dimsFromTemplate, dimsFromBase, STANDING_CHIBI } from './dims';
+export { generate, type Output, type Cover } from './planner';
+export { validatePiece, validateProject, type Issue } from './validate';
+export { Renderer, renderOutput, toMarkdown, type Block, type RenderedRecipe } from './render/text';
+export { MESSAGES } from './render/messages';
+export { PALETTE, FOOTBALL_PLAYER, FOREST_GIRL, SAMPLE_BASE, DEMO_PROJECTS } from './examples';

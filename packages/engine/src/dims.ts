@@ -1,0 +1,136 @@
+/**
+ * Shared dimensions of a project: the key stitch counts every recipe is generated against.
+ * They come either from the standing-chibi template at a chosen height, or from her own base doll.
+ */
+import type { Base, Dims, Gauge } from './types';
+import { makeGauge } from './gauge';
+import { clamp, decreaseTo, eyeSizeFor, halfPerimeter, increaseTo, round6, roundEven } from './geometry';
+
+/** Proportions of her standing chibi (from her finished dolls: head ≈ ⅓ of the height, wide oval head). */
+export const STANDING_CHIBI = {
+  headShare: 0.36,
+  torsoShare: 0.25,
+  legShare: 0.39,
+  wideOvalAspect: 1.22,
+  headToBodyCircumference: 1.9,
+  neckToBody: 0.38,
+  eyeLineFromTop: 0.58,
+  eyeGapShare: 0.17,
+};
+
+/** Rows of a socket head: increases, plain rounds, decreases to the neck opening. */
+function headRows(max: number, neck: number, totalArcRows: number) {
+  const incRows = max / 6;
+  const decRows = decreaseTo(max, neck).length;
+  const plainRows = Math.max(2, totalArcRows - incRows - decRows);
+  return { incRows, plainRows, rows: incRows + plainRows + decRows };
+}
+
+function eyes(max: number, incRows: number, plainRows: number, rows: number, eyeRows?: [number, number], eyeGap?: number) {
+  const e = eyeRows?.[0] ?? clamp(Math.round(rows * STANDING_CHIBI.eyeLineFromTop), incRows + 1, incRows + plainRows - 1);
+  return {
+    eyeRows: (eyeRows ?? [e, e + 1]) as [number, number],
+    eyeGap: eyeGap ?? Math.max(4, Math.round(max * STANDING_CHIBI.eyeGapShare)),
+    eyeMm: eyeSizeFor(max, 1),
+  };
+}
+
+export function dimsFromTemplate(heightCm: number, gauge: Gauge, headShape: 'round' | 'wide_oval'): Dims {
+  const P = STANDING_CHIBI;
+  const g = gauge;
+  // Head (front view: width × height); the round's circumference follows the width.
+  const hHead = P.headShare * heightCm;
+  const wHead = headShape === 'wide_oval' ? P.wideOvalAspect * hHead : hHead;
+  const headMax = Math.max(24, round6((Math.PI * wHead) / g.stitchCm));
+  // Body
+  const bodyMax = Math.max(18, round6(headMax / P.headToBodyCircumference));
+  const bodyStart = bodyMax >= 30 ? bodyMax - 6 : bodyMax;
+  const bridge = Math.max(2, Math.round(bodyStart * 0.08));
+  const legSts = bodyStart / 2 - bridge;
+  const neck = Math.max(8, roundEven(bodyMax * P.neckToBody));
+  const neckRows = Math.max(2, Math.round(0.9 / g.rowCm));
+  const torsoRows = Math.max(8, Math.round((P.torsoShare * heightCm) / g.rowCm));
+  const growRows = Math.ceil((bodyMax - bodyStart) / 6);
+  const shoulderRows = decreaseTo(bodyMax, neck).length;
+  const plainBody = Math.max(3, torsoRows - growRows - shoulderRows - neckRows);
+  const bodyRows = growRows + plainBody + shoulderRows + neckRows;
+  // Head rows: pole-to-pole arc minus the neck opening.
+  const rNeck = (neck * g.stitchCm) / (2 * Math.PI);
+  const arcRows = Math.round((halfPerimeter(wHead / 2, hHead / 2) - rNeck) / g.rowCm);
+  const hr = headRows(headMax, neck, arcRows);
+  // Legs and feet
+  const foot = round6(Math.max(legSts * 1.9, legSts + 6));
+  const footRows = Math.max(2, Math.round(0.9 / g.rowCm));
+  const footHeightCm = (foot / 6 > 0 ? 1 : 0) * g.rowCm * (footRows + 3);
+  const legRows = Math.max(6, Math.round((P.legShare * heightCm - footHeightCm) / g.rowCm));
+  // Arms
+  const armSts = Math.max(6, roundEven(legSts * 0.6));
+  const hand = armSts + 2;
+  const handRows = Math.max(2, Math.round(0.8 / g.rowCm));
+  const armRows = Math.max(6, Math.round((0.85 * P.torsoShare * heightCm) / g.rowCm) - handRows - 2);
+
+  return {
+    source: 'template',
+    heightCm,
+    gauge: g,
+    head: { shape: headShape, max: headMax, incRows: hr.incRows, plainRows: hr.plainRows, neck, rows: hr.rows, ...eyes(headMax, hr.incRows, hr.plainRows, hr.rows) },
+    body: {
+      start: bodyStart,
+      max: bodyMax,
+      rows: bodyRows,
+      neck,
+      neckRows,
+      waistRow: growRows + Math.max(2, Math.round(plainBody * 0.42)),
+      armRow: growRows + plainBody,
+    },
+    arm: { sts: armSts, rows: armRows, hand, handRows, attach: 'joined' },
+    leg: { sts: legSts, rows: legRows, foot, footRows, bridge, join: 'joined', standing: true },
+  };
+}
+
+/** Her base doll's numbers → the same shared dimensions. Missing details are derived like the template's. */
+export function dimsFromBase(base: Base): Dims {
+  const g = makeGauge({ yarn: base.yarn, hookMm: base.hookMm, rowCm: base.rowCm, stitchCm: base.stitchCm });
+  const h = base.head;
+  if (h.max % 6 !== 0) throw new RangeError('the base head’s widest round must be a multiple of 6');
+  const incRows = h.max / 6;
+  const decRows = decreaseTo(h.max, h.neck).length;
+  const plainRows = Math.max(1, h.rows - incRows - decRows);
+  const neckRows = Math.max(2, Math.round(0.9 / g.rowCm));
+  // Her numbers are totals (the last round of each piece), so subtract the parts the layouts build themselves.
+  const growRows = Math.ceil(Math.max(0, base.body.max - base.body.start) / 6);
+  const shoulderRows = decreaseTo(base.body.max, base.body.neck).length;
+  const bodyPre = base.leg.join === 'joined' ? 1 : 1 + increaseTo(6, base.body.start).length;
+  const plainBody = Math.max(2, base.body.rows - bodyPre - growRows - shoulderRows - neckRows);
+  const footRows = Math.max(2, Math.round(0.9 / g.rowCm));
+  const legPre = 1 + increaseTo(6, base.leg.foot).length + 1 + footRows + decreaseTo(base.leg.foot, base.leg.sts).length;
+  const hand = base.arm.sts + 2;
+  const handRows = Math.max(2, Math.round(0.8 / g.rowCm));
+  const armPre = 1 + increaseTo(6, hand).length + handRows + (hand > base.arm.sts ? decreaseTo(hand, base.arm.sts).length : 0);
+  return {
+    source: 'base',
+    baseName: base.name,
+    heightCm: base.heightCm,
+    gauge: g,
+    head: { shape: h.shape, max: h.max, incRows, plainRows, neck: h.neck, rows: incRows + plainRows + decRows, ...eyes(h.max, incRows, plainRows, h.rows, h.eyeRows, h.eyeGap) },
+    body: {
+      start: base.body.start,
+      max: base.body.max,
+      rows: growRows + plainBody + shoulderRows + neckRows,
+      neck: base.body.neck,
+      neckRows,
+      waistRow: growRows + Math.max(2, Math.round(plainBody * 0.42)),
+      armRow: growRows + plainBody,
+    },
+    arm: { sts: base.arm.sts, rows: Math.max(2, base.arm.rows - armPre), hand, handRows, attach: base.arm.attach },
+    leg: {
+      sts: base.leg.sts,
+      rows: Math.max(2, base.leg.rows - legPre),
+      foot: base.leg.foot,
+      footRows,
+      bridge: base.leg.bridge,
+      join: base.leg.join,
+      standing: base.leg.standing,
+    },
+  };
+}

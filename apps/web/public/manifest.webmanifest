@@ -1,0 +1,11 @@
+{
+  "name": "Pontinho — receitas de amigurumi",
+  "short_name": "Pontinho",
+  "lang": "pt-BR",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#fbf7f2",
+  "theme_color": "#b9472f",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}
