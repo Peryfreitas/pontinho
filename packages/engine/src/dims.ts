@@ -155,7 +155,7 @@ export function dimsFromRatios(heightCm: number, gauge: Gauge, headShape: 'round
 
 /** Her base doll's numbers → the same shared dimensions. Missing details are derived like the template's. */
 export function dimsFromBase(base: Base): Dims {
-  const g = makeGauge({ yarn: base.yarn, hookMm: base.hookMm, rowCm: base.rowCm, stitchCm: base.stitchCm });
+  const g = makeGauge({ yarn: base.yarn, hookMm: base.hookMm, rowCm: base.rowCm, stitchCm: base.stitchCm, stitch: base.stitch });
   const h = base.head;
   if (h.max % 6 !== 0) throw new RangeError('the base head’s widest round must be a multiple of 6');
   const incRows = h.max / 6;

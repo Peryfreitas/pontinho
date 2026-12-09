@@ -120,6 +120,14 @@ export interface Recipe {
 // ─── Yarn and gauge ─────────────────────────────────────────────────────────────────────────────
 export type YarnClass = 'fine_cotton' | 'amigurumi' | 'worsted' | 'chenille';
 
+/**
+ * How she makes her single crochet (Brazilian names):
+ * - 'v': ponto V, the standard sc: yarn over to pull up the loop and yarn over to close;
+ * - 'x_false': X falso: yarn under to pull up the loop, yarn over to close;
+ * - 'x_true': X verdadeiro: yarn under both times.
+ */
+export type StitchStyle = 'v' | 'x_false' | 'x_true';
+
 export interface Gauge {
   yarn: YarnClass;
   hookMm: number;
@@ -128,6 +136,8 @@ export interface Gauge {
   /** Width of one sc, cm. */
   stitchCm: number;
   metersPerGram: number;
+  /** Her single crochet, when known (only printed: the size is already in rowCm and stitchCm). */
+  stitch?: StitchStyle;
 }
 
 export interface PaletteColor {
@@ -182,6 +192,7 @@ export interface Base {
   heightCm: number;
   yarn: YarnClass;
   hookMm: number;
+  stitch?: StitchStyle;
   /** Measured gauge, if she did the calibration disc. */
   rowCm?: number;
   stitchCm?: number;

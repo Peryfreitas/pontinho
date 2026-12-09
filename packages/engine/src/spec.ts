@@ -3,7 +3,7 @@
  * in Phase 3, edited by hand until then), which parts she wants, and how they should fit.
  * Colours are palette ids.
  */
-import type { Base, Localized, PaletteColor, YarnClass } from './types';
+import type { Base, Localized, PaletteColor, StitchStyle, YarnClass } from './types';
 import type { Calibration } from './calibration';
 
 export interface OutfitSpec {
@@ -118,6 +118,8 @@ export type PartRequest =
 export interface GaugeInput {
   yarn: YarnClass;
   hookMm: number;
+  /** Her single crochet; changes the size unless she gave a measured rowCm / stitchCm. */
+  stitch?: StitchStyle;
   rowCm?: number;
   stitchCm?: number;
 }

@@ -99,6 +99,29 @@ export const MESSAGES: Record<string, Entry> = {
     (p) => `${p.yarn}, agulha ${p.mm} mm: cada carreira de pb ≈ ${p.row} cm de altura e cada ponto ≈ ${p.st} cm de largura. Se o seu ponto for diferente, o tamanho final muda na mesma proporção.`,
     (p) => `${p.yarn}, ${p.mm} mm hook: each round of sc ≈ ${p.row} cm tall and each stitch ≈ ${p.st} cm wide. If your stitches differ, the finished size changes in proportion.`,
   ),
+  cover_gauge_stitch: e(
+    (p) => `${p.yarn}, agulha ${p.mm} mm, ${p.stitch}: cada carreira de pb ≈ ${p.row} cm de altura e cada ponto ≈ ${p.st} cm de largura. Se o seu ponto for diferente, o tamanho final muda na mesma proporção.`,
+    (p) => `${p.yarn}, ${p.mm} mm hook, ${p.stitch}: each round of sc ≈ ${p.row} cm tall and each stitch ≈ ${p.st} cm wide. If your stitches differ, the finished size changes in proportion.`,
+  ),
+  cover_x_true: e(
+    () => 'No X verdadeiro o ponto fica menor e mais firme. Os números já contam com isso: cerca de 25% mais pontos por carreira e 20% mais carreiras que no ponto V, pela única medição publicada que encontramos. Meça uma amostra no app para ter o seu tamanho exato.',
+    () => 'True-X stitches are smaller and firmer. The counts already allow for it: about 25% more stitches per round and 20% more rounds than V style, from the only published measurement we found. Measure a sample in the app for your exact size.',
+  ),
+  stitch_v: e(() => 'ponto V (pb tradicional)', () => 'V-style sc (yarn over)'),
+  stitch_x_false: e(() => 'ponto X falso', () => 'false-X sc (yarn under, then yarn over)'),
+  stitch_x_true: e(() => 'ponto X verdadeiro', () => 'true-X sc (yarn under twice)'),
+  abbr_sc_v: e(
+    () => 'pb = ponto baixo, em V: laçada normal (fio por cima da agulha) para puxar a alça e para fechar',
+    () => 'sc = single crochet, V style: yarn over to pull up the loop and yarn over to close',
+  ),
+  abbr_sc_x_false: e(
+    () => 'pb = ponto baixo, em X falso: puxe a alça com a agulha por cima do fio (laçada por baixo) e feche com a laçada normal',
+    () => 'sc = single crochet, false-X style: yarn under to pull up the loop, yarn over to close',
+  ),
+  abbr_sc_x_true: e(
+    () => 'pb = ponto baixo, em X verdadeiro: agulha por cima do fio (laçada por baixo) para puxar a alça e também para fechar',
+    () => 'sc = single crochet, true-X style: yarn under to pull up the loop and yarn under to close',
+  ),
   cover_total_time: e((p) => `Tempo total estimado: ${p.t}`, (p) => `Total estimated time: ${p.t}`),
   yarn_fine_cotton: e(() => 'Linha de algodão fina', () => 'Fine cotton thread'),
   yarn_amigurumi: e(() => 'Fio de amigurumi (4 fios)', () => 'Amigurumi yarn (fingering/sport)'),

@@ -1,0 +1,376 @@
+/**
+ * Picture → character, on the device: 1. cut-out (automatic, fixed with taps), 2. proportions (two guide lines),
+ * 3. colours and parts (suggested from the picture, every field editable). Also edits a character without a picture.
+ */
+import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
+import { PALETTE, type CharacterSpec, type Lang, type PaletteColor } from '@pontinho/engine';
+import { autoMask, decodeMask, encodeMask, frameMask, measure, paintRegion, toLab, type CutMethod, type Img, type Mask, type Rect } from '../picture/analyze';
+import { loadPicture } from '../picture/load';
+import { analyse, specFromAnalysis, type SavedPicture } from '../picture/toSpec';
+import { CharacterForm, PipetteContext, type T } from './CharacterForm';
+
+export interface EditorResult {
+  character: CharacterSpec;
+  palette: PaletteColor[];
+  picture?: SavedPicture;
+}
+
+interface Props {
+  lang: Lang;
+  t: T;
+  itemLabel: (type: string) => string;
+  heightCm: number;
+  /** A new picture to start from… */
+  file?: File;
+  /** …or a character to edit (with the picture it came from, if any). */
+  initial?: EditorResult;
+  onCancel: () => void;
+  onDone: (r: EditorResult) => void;
+}
+
+interface Pic {
+  img: Img;
+  lab: Float32Array;
+  dataUrl: string;
+}
+
+const BG_TINT = [244, 239, 233];
+
+export function PictureEditor({ lang, t, itemLabel, heightCm, file, initial, onCancel, onDone }: Props) {
+  const [pic, setPic] = useState<Pic | null>(null);
+  const [error, setError] = useState(false);
+  const [mask, setMask] = useState<Mask | null>(null);
+  const [method, setMethod] = useState<CutMethod>('border');
+  const [history, setHistory] = useState<Mask[]>([]);
+  const [tool, setTool] = useState<'frame' | 'erase' | 'restore'>('erase');
+  const [frame, setFrame] = useState<Rect | null>(null);
+  const [drag, setDrag] = useState<Rect | null>(null);
+  const [sens, setSens] = useState(1);
+  const [guides, setGuides] = useState<SavedPicture['guides']>(initial?.picture?.guides ?? {});
+  const [step, setStep] = useState(file ? 0 : 2);
+  const [draft, setDraft] = useState<{ character: CharacterSpec; palette: PaletteColor[] } | null>(
+    initial ? { character: initial.character, palette: initial.palette } : null,
+  );
+  const [armed, setArmed] = useState<((id: string) => void) | null>(null);
+  // The draft follows the picture's analysis until she edits the colours and parts.
+  const [follow, setFollow] = useState(!!file);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState({ w: 0, h: 0 });
+
+  // Load the new picture, or the saved one.
+  useEffect(() => {
+    let live = true;
+    const src = file ?? initial?.picture?.dataUrl;
+    if (!src) return;
+    loadPicture(src)
+      .then(({ img, dataUrl }) => {
+        if (!live) return;
+        const lab = toLab(img);
+        setPic({ img, lab, dataUrl: file ? dataUrl : initial!.picture!.dataUrl });
+        const saved = !file && initial?.picture ? decodeMask(initial.picture.mask) : null;
+        if (saved && saved.w === img.width && saved.h === img.height) setMask(saved.mask);
+        else {
+          const a = autoMask(img, lab);
+          setMask(a.mask);
+          setMethod(a.method);
+          if (a.method === 'none') setTool('frame');
+        }
+      })
+      .catch(() => live && setError(true));
+    return () => {
+      live = false;
+    };
+  }, [file, initial]);
+
+  const outline = useMemo(() => (pic && mask ? measure(mask, pic.img.width, pic.img.height, guides) : null), [pic, mask, guides]);
+  const analysis = useMemo(() => (pic && mask ? analyse(pic.img, pic.lab, mask, guides) : null), [pic, mask, guides]);
+  const measures = analysis?.measures ?? outline;
+  const name = draft?.character.name ?? { pt: t('defaultName'), en: t('defaultName') };
+
+  useEffect(() => {
+    if (!follow || !analysis) return;
+    const character = specFromAnalysis(analysis, heightCm, name);
+    setDraft({ character: { ...character, id: draft?.character.id ?? character.id }, palette: [...analysis.palette, ...PALETTE] });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [analysis, follow, heightCm]);
+
+  // Fit the canvas in the dialog.
+  useEffect(() => {
+    if (!pic) return;
+    const fit = () => {
+      const maxW = box.current?.clientWidth ?? 320;
+      const maxH = step === 2 ? Math.max(150, window.innerHeight * 0.22) : Math.max(200, window.innerHeight * 0.5);
+      const s = Math.min(maxW / pic.img.width, maxH / pic.img.height);
+      setSize({ w: Math.round(pic.img.width * s), h: Math.round(pic.img.height * s) });
+    };
+    fit();
+    window.addEventListener('resize', fit);
+    return () => window.removeEventListener('resize', fit);
+  }, [pic, step]);
+
+  // Draw: the picture with the background faded, and the guide lines on the proportions step.
+  useEffect(() => {
+    const c = canvas.current;
+    if (!c || !pic || !mask) return;
+    const { width: w, height: h, data } = pic.img;
+    c.width = w;
+    c.height = h;
+    const ctx = c.getContext('2d')!;
+    const out = ctx.createImageData(w, h);
+    for (let i = 0; i < w * h; i++) {
+      const a = data[i * 4 + 3] / 255;
+      for (let k = 0; k < 3; k++) {
+        const v = data[i * 4 + k] * a + 255 * (1 - a);
+        out.data[i * 4 + k] = mask[i] ? v : BG_TINT[k] + (v - BG_TINT[k]) * 0.18;
+      }
+      out.data[i * 4 + 3] = 255;
+    }
+    ctx.putImageData(out, 0, 0);
+    const box = drag ?? (step === 0 ? frame : null);
+    if (box) {
+      ctx.strokeStyle = '#b9472f';
+      ctx.lineWidth = Math.max(2, w / 160);
+      ctx.setLineDash([8, 6]);
+      ctx.strokeRect(Math.min(box.x0, box.x1), Math.min(box.y0, box.y1), Math.abs(box.x1 - box.x0), Math.abs(box.y1 - box.y0));
+      ctx.setLineDash([]);
+    }
+    if (step === 1 && measures) {
+      const line = (y: number, color: string, dash: number[] = []) => {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = Math.max(2, w / 160);
+        ctx.setLineDash(dash);
+        ctx.beginPath();
+        ctx.moveTo(0, y + 0.5);
+        ctx.lineTo(w, y + 0.5);
+        ctx.stroke();
+      };
+      line(measures.top, '#9a8a80', [6, 6]);
+      line(measures.bottom, '#9a8a80', [6, 6]);
+      line(measures.neck, '#e0662c');
+      if (measures.legs !== null) line(measures.legs, '#2f6fd1');
+      ctx.setLineDash([]);
+      ctx.strokeStyle = '#e0662c';
+      ctx.beginPath();
+      const y = measures.top + measures.headH / 2;
+      ctx.moveTo(measures.cx - measures.headW / 2, y);
+      ctx.lineTo(measures.cx + measures.headW / 2, y);
+      ctx.stroke();
+    }
+  }, [pic, mask, step, measures, drag, frame]);
+
+  const at = (e: PointerEvent<HTMLCanvasElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    return { x: ((e.clientX - r.left) / r.width) * pic!.img.width, y: ((e.clientY - r.top) / r.height) * pic!.img.height };
+  };
+  const cutWith = (next: Mask) => {
+    setHistory((hs) => (mask ? [...hs.slice(-19), mask] : hs));
+    setMask(next);
+    setFollow(true);
+  };
+  const tap = (e: PointerEvent<HTMLCanvasElement>) => {
+    if (!pic || !mask) return;
+    const { x, y } = at(e);
+    if (step === 0 && tool === 'frame') {
+      e.currentTarget.setPointerCapture(e.pointerId);
+      setDrag({ x0: x, y0: y, x1: x, y1: y });
+    } else if (step === 0) {
+      cutWith(paintRegion(pic.lab, pic.img.width, pic.img.height, mask, x, y, tool === 'erase' ? 0 : 1, sens, frame ?? undefined));
+    } else if (step === 1) {
+      // A tap moves the nearer guide line.
+      if (!measures) return;
+      const toNeck = Math.abs(y - measures.neck), toLegs = measures.legs === null ? Infinity : Math.abs(y - measures.legs);
+      setGuides((g) => (toNeck <= toLegs ? { ...g, neck: Math.round(y) } : { ...g, legs: Math.round(y) }));
+    } else if (armed && analysis) {
+      const i = analysis.index[Math.floor(y) * pic.img.width + Math.floor(x)];
+      if (i !== undefined && i !== 255) {
+        armed(analysis.palette[i].id);
+        setArmed(null);
+      }
+    }
+  };
+
+  const move = (e: PointerEvent<HTMLCanvasElement>) => {
+    if (!drag || !pic) return;
+    const { x, y } = at(e);
+    setDrag({ ...drag, x1: x, y1: y });
+  };
+  const release = () => {
+    if (!drag || !pic) return;
+    setDrag(null);
+    if (Math.abs(drag.x1 - drag.x0) < 8 || Math.abs(drag.y1 - drag.y0) < 8) return;
+    setFrame(drag);
+    cutWith(frameMask(pic.lab, pic.img.width, pic.img.height, drag, sens));
+  };
+
+  const finish = () => {
+    if (!draft) return;
+    const picture = pic && mask ? { dataUrl: pic.dataUrl, mask: encodeMask(mask, pic.img.width, pic.img.height), guides } : undefined;
+    // Keep only the picture colours the character uses, plus the standard yarns.
+    onDone({ character: draft.character, palette: draft.palette, picture });
+  };
+
+  const pipette = useMemo(
+    () => (pic && analysis ? { arm: (pick: (id: string) => void) => setArmed(() => pick), armed: !!armed } : null),
+    [pic, analysis, armed],
+  );
+  const hasPicture = !!(file || initial?.picture);
+  const steps = hasPicture ? (['stepCut', 'stepMeasure', 'stepParts'] as const) : (['stepParts'] as const);
+  const m = measures;
+
+  return (
+    <div className="overlay" role="dialog" aria-modal="true" aria-label={t('editTitle')}>
+      <div className="dialog editor">
+        <header className="dialog-head">
+          <h2>{t('editTitle')}</h2>
+          {hasPicture && (
+            <ol className="stepper">
+              {steps.map((s, i) => (
+                <li key={s} className={i === step ? 'on' : i < step ? 'done' : ''}>
+                  <button type="button" disabled={!pic || (i > 0 && !mask)} onClick={() => setStep(i)}>{i + 1}. {t(s)}</button>
+                </li>
+              ))}
+            </ol>
+          )}
+        </header>
+
+        <div className="dialog-body">
+          {hasPicture && (
+            // On the colours step the picture stays in view while she scrolls the form, so the pipette can reach it.
+            <div className={`canvas-box${step === 2 ? ' pinned' : ''}${armed ? ' armed' : ''}`} ref={box}>
+              {error && <p className="callout warn">{t('pictureError')}</p>}
+              {!pic && !error && <p className="hint">{t('loadingPicture')}</p>}
+              {pic && (
+                <canvas
+                  ref={canvas}
+                  className={`${armed || step < 2 ? 'tappable' : ''}${step === 0 && tool === 'frame' ? ' framing' : ''}`}
+                  style={{ width: size.w, height: size.h }}
+                  onPointerDown={tap}
+                  onPointerMove={move}
+                  onPointerUp={release}
+                  onPointerCancel={() => setDrag(null)}
+                  aria-label={t(step === 0 ? 'cutHint' : step === 1 ? 'measureHint' : 'pickArmed')}
+                />
+              )}
+              {step === 2 && armed && <p className="pin-note">{t('pickArmed')}</p>}
+            </div>
+          )}
+
+          {step === 0 && pic && (
+            <div className="tools">
+              <p className={method === 'none' && !frame ? 'callout warn' : 'hint'}>
+                {t(tool === 'frame' ? (method === 'none' && !frame ? 'cutNone' : 'frameHint') : method === 'alpha' ? 'cutAlpha' : 'cutHint')}
+              </p>
+              <div className="seg small" role="group">
+                {(
+                  [
+                    ['frame', 'frameMode'],
+                    ['erase', 'eraseMode'],
+                    ['restore', 'restoreMode'],
+                  ] as const
+                ).map(([v, k]) => (
+                  <button key={v} type="button" className={tool === v ? 'on' : ''} aria-pressed={tool === v} onClick={() => setTool(v)}>{t(k)}</button>
+                ))}
+              </div>
+              <label className="frow num">
+                <span className="cpick-label">{t('sensitivity')}</span>
+                <input type="range" min={0.5} max={2.5} step={0.1} value={sens} onChange={(e) => setSens(Number(e.target.value))} />
+              </label>
+              <div className="actions">
+                <button type="button" disabled={!history.length} onClick={() => {
+                  setMask(history[history.length - 1]);
+                  setHistory((hs) => hs.slice(0, -1));
+                }}>{t('undo')}</button>
+                <button type="button" onClick={() => {
+                  if (frame) return cutWith(frameMask(pic.lab, pic.img.width, pic.img.height, frame, sens));
+                  const a = autoMask(pic.img, pic.lab, sens);
+                  setMethod(a.method);
+                  cutWith(a.mask);
+                }}>{t('autoCut')}</button>
+              </div>
+            </div>
+          )}
+
+          {step === 1 && pic && m && draft && (
+            <div className="tools">
+              <p className="hint">{t('measureHint')}</p>
+              {!m.neckFound && guides.neck === undefined && <p className="callout warn">{t('neckGuess')}</p>}
+              <label className="frow num">
+                <span className="cpick-label">{t('headEnd')}</span>
+                <input type="range" min={m.top + 2} max={m.bottom - 2} value={m.neck} onChange={(e) => {
+                  setGuides((g) => ({ ...g, neck: Number(e.target.value) }));
+                  setFollow(true);
+                }} />
+              </label>
+              <label className="frow num">
+                <span className="cpick-label">{t('legsStart')}</span>
+                <input type="range" min={m.neck + 2} max={m.bottom - 2} disabled={m.legs === null} value={m.legs ?? m.bottom - 2} onChange={(e) => {
+                  setGuides((g) => ({ ...g, legs: Number(e.target.value) }));
+                  setFollow(true);
+                }} />
+              </label>
+              <label className="toggle">
+                <input type="checkbox" checked={m.legs === null} onChange={(e) => {
+                  setGuides((g) => ({ ...g, legs: e.target.checked ? null : Math.round(m.neck + 0.55 * (m.bottom - m.neck)) }));
+                  setFollow(true);
+                }} />
+                {t('legsHidden')}
+              </label>
+              <p className="hint">{t('ratioNote', { r: m.ratio.toFixed(2).replace('.', lang === 'pt' ? ',' : '.'), share: Math.round((100 * m.headH) / (m.bottom - m.top + 1)) })}</p>
+              <div className="frow">
+                <span className="cpick-label">{t('proportions')}</span>
+                <div className="seg small" role="group">
+                  {(['chibi', 'classic'] as const).map((v) => (
+                    <button key={v} type="button" className={draft.character.proportions === v ? 'on' : ''} aria-pressed={draft.character.proportions === v}
+                      onClick={() => setDraft({ ...draft, character: { ...draft.character, proportions: v } })}>
+                      {t(v === 'chibi' ? 'propChibi' : 'propClassic')}{m.proportions === v ? ` (${t('suggested')})` : ''}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="frow">
+                <span className="cpick-label">{t('headShape')}</span>
+                <div className="seg small" role="group">
+                  {(['wide_oval', 'round'] as const).map((v) => (
+                    <button key={v} type="button" className={draft.character.headShape === v ? 'on' : ''} aria-pressed={draft.character.headShape === v}
+                      onClick={() => setDraft({ ...draft, character: { ...draft.character, headShape: v } })}>
+                      {t(v === 'round' ? 'headRound' : 'headWideOval')}{m.headShape === v ? ` (${t('suggested')})` : ''}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {step === 2 && draft && (
+            <PipetteContext.Provider value={pipette}>
+              {hasPicture && <p className={armed ? 'callout note' : 'hint'}>{t(armed ? 'pickArmed' : 'partsHint')}</p>}
+              <CharacterForm
+                character={draft.character}
+                palette={draft.palette}
+                lang={lang}
+                t={t}
+                itemLabel={itemLabel}
+                onChange={(character) => {
+                  setFollow(false);
+                  setDraft({ ...draft, character });
+                }}
+              />
+            </PipetteContext.Provider>
+          )}
+        </div>
+
+        <footer className="dialog-foot">
+          <button type="button" onClick={onCancel}>{t('cancel')}</button>
+          <span className="spacer" />
+          {step > 0 && hasPicture && <button type="button" onClick={() => setStep(step - 1)}>{t('back')}</button>}
+          {step < 2 ? (
+            <button type="button" className="primary" disabled={!pic || !mask || !draft} onClick={() => setStep(step + 1)}>{t('next')}</button>
+          ) : (
+            <button type="button" className="primary" disabled={!draft} onClick={finish}>{t('useCharacter')}</button>
+          )}
+        </footer>
+      </div>
+    </div>
+  );
+}

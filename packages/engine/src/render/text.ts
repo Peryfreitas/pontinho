@@ -2,7 +2,7 @@
  * Renderer: recipes → language-specific blocks (for the app) or Markdown (for files).
  * Typography follows the library: `N. instrução (contagem)`, ranges `10-20.`, colour banners.
  */
-import type { Lang, Materials, Msg, Op, PaletteColor, Piece, Recipe, Row, StitchOp } from '../types';
+import type { Lang, Materials, Msg, Op, PaletteColor, Piece, Recipe, Row, StitchOp, StitchStyle } from '../types';
 import type { Cover, Output } from '../planner';
 import { MESSAGES } from './messages';
 
@@ -25,6 +25,9 @@ export interface RenderedRecipe {
 const num = (lang: Lang, x: number) => (Number.isInteger(x) ? String(x) : lang === 'pt' ? String(x).replace('.', ',') : String(x));
 
 export class Renderer {
+  /** Her single crochet: named in the abbreviations when known. */
+  stitch?: StitchStyle;
+
   constructor(readonly lang: Lang, readonly palette: PaletteColor[]) {}
 
   colorName(id: string): string {
@@ -178,7 +181,7 @@ export class Renderer {
     const pt = this.lang === 'pt';
     const D: Record<string, [string, string]> = {
       mr: ['AM = anel mágico', 'MR = magic ring'],
-      sc: ['pb = ponto baixo', 'sc = single crochet'],
+      sc: this.stitch ? [this.t({ key: `abbr_sc_${this.stitch}` }), this.t({ key: `abbr_sc_${this.stitch}` })] : ['pb = ponto baixo', 'sc = single crochet'],
       inc: ['aum = aumento (2 pb no mesmo ponto)', 'inc = increase (2 sc in the same stitch)'],
       dec: ['dim = diminuição (2 pontos juntos, de preferência invisível)', 'dec = decrease (2 sts together, invisible dec recommended)'],
       hdc: ['mpa = meio ponto alto', 'hdc = half double crochet'],
@@ -224,7 +227,10 @@ export class Renderer {
     const sub: Msg = c.fit === 'whole_character' ? { key: 'cover_whole', p: { h: Math.round(c.heightCm) } } : c.fit === 'my_base' ? { key: 'cover_base', p: { base: c.baseName ?? '' } } : { key: 'cover_standalone' };
     blocks.push({ t: 'subtitle', text: this.t(sub) });
     const g = c.gauge;
-    blocks.push({ t: 'list', title: this.t({ key: 'sec_size' }), items: [this.t({ key: 'cover_gauge', p: { yarn: { key: `yarn_${g.yarn}` }, mm: g.hookMm, row: g.rowCm, st: g.stitchCm } })] });
+    const gp = { yarn: { key: `yarn_${g.yarn}` }, mm: g.hookMm, row: g.rowCm, st: g.stitchCm };
+    const size = [this.t(g.stitch ? { key: 'cover_gauge_stitch', p: { ...gp, stitch: { key: `stitch_${g.stitch}` } } } : { key: 'cover_gauge', p: gp })];
+    if (g.stitch === 'x_true') size.push(this.t({ key: 'cover_x_true' }));
+    blocks.push({ t: 'list', title: this.t({ key: 'sec_size' }), items: size });
     blocks.push({ t: 'list', title: this.t({ key: 'sec_order' }), items: c.order.map((o) => (o.minutes > 0 ? `${this.t(o.title)} — ${this.duration(o.minutes)}` : this.t(o.title))), ordered: true });
     blocks.push({ t: 'p', text: this.t({ key: 'cover_total_time', p: { t: this.duration(c.minutes) } }) });
     blocks.push({ t: 'list', title: this.t({ key: 'sec_materials' }), items: this.materials(c.totals) });
@@ -236,6 +242,7 @@ export class Renderer {
 
 export function renderOutput(out: Output, lang: Lang): RenderedRecipe[] {
   const r = new Renderer(lang, out.palette);
+  r.stitch = out.dims.gauge.stitch;
   const showCover = out.recipes.length > 1;
   return [...(showCover ? [r.cover(out.cover, out)] : []), ...out.recipes.map((x) => r.recipe(x))];
 }

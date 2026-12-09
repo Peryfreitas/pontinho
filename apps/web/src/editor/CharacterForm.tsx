@@ -1,0 +1,354 @@
+/** The character's description, every field editable: filled from the picture, checked and changed by her. */
+import { createContext, useContext, useState, type ReactNode } from 'react';
+import type {
+  AccessorySpec, AccessoryType, CharacterSpec, DetailSpec, FaceSpec, GarmentSpec, GarmentType, HairSpec, HeadwearSpec,
+  HeadwearType, Lang, OutfitSpec, PaletteColor,
+} from '@pontinho/engine';
+import type { UIKey } from '../i18n';
+
+export type T = (k: UIKey, p?: Record<string, string | number>) => string;
+
+/** Set by the picture editor: lets a colour be picked by tapping the picture. */
+export const PipetteContext = createContext<{ arm: (pick: (colorId: string) => void) => void; armed: boolean } | null>(null);
+
+interface ColorPickProps {
+  label: string;
+  value: string | undefined;
+  onChange: (id: string | undefined) => void;
+  palette: PaletteColor[];
+  lang: Lang;
+  t: T;
+  allowNone?: boolean;
+}
+
+export function ColorPick({ label, value, onChange, palette, lang, t, allowNone }: ColorPickProps) {
+  const [open, setOpen] = useState(false);
+  const pipette = useContext(PipetteContext);
+  const current = palette.find((c) => c.id === value);
+  const fromPicture = palette.filter((c) => c.id.startsWith('img'));
+  const others = palette.filter((c) => !c.id.startsWith('img'));
+  const swatches = (cs: PaletteColor[]) => (
+    <div className="swatches">
+      {cs.map((c) => (
+        <button
+          key={c.id}
+          type="button"
+          className={`sw${c.id === value ? ' on' : ''}`}
+          title={c.name[lang]}
+          aria-label={c.name[lang]}
+          aria-pressed={c.id === value}
+          style={{ background: c.hex }}
+          onClick={() => {
+            onChange(c.id);
+            setOpen(false);
+          }}
+        />
+      ))}
+    </div>
+  );
+  return (
+    <div className="cpick">
+      <div className="cpick-row">
+        <span className="cpick-label">{label}</span>
+        <button type="button" className="cpick-btn" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+          <span className="swatch" style={{ background: current?.hex ?? 'transparent' }} aria-hidden="true" />
+          {current ? current.name[lang] : t('none')}
+        </button>
+        {pipette && (
+          <button type="button" className="icon" title={t('pickFromPicture')} aria-label={t('pickFromPicture')} onClick={() => pipette.arm((id) => onChange(id))}>
+            ⌖
+          </button>
+        )}
+      </div>
+      {open && (
+        <div className="cpick-grid">
+          {fromPicture.length > 0 && (
+            <>
+              <small>{t('fromPicture')}</small>
+              {swatches(fromPicture)}
+              <small>{t('otherColors')}</small>
+            </>
+          )}
+          {swatches(others)}
+          {allowNone && (
+            <button
+              type="button"
+              className="link"
+              onClick={() => {
+                onChange(undefined);
+                setOpen(false);
+              }}
+            >
+              {t('none')}
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Seg<V extends string>({ label, value, options, onChange }: { label: string; value: V; options: [V, string][]; onChange: (v: V) => void }) {
+  return (
+    <div className="frow">
+      <span className="cpick-label">{label}</span>
+      <div className="seg small" role="group" aria-label={label}>
+        {options.map(([v, l]) => (
+          <button key={v} type="button" className={v === value ? 'on' : ''} aria-pressed={v === value} onClick={() => onChange(v)}>
+            {l}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function Toggle({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <label className="toggle">
+      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      {label}
+    </label>
+  );
+}
+
+function Num({ label, value, min, max, step, unit, onChange }: { label: string; value: number; min: number; max: number; step: number; unit?: string; onChange: (v: number) => void }) {
+  return (
+    <label className="frow num">
+      <span className="cpick-label">
+        {label}: <output>{value}{unit ? ` ${unit}` : ''}</output>
+      </span>
+      <input type="range" min={min} max={max} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} />
+    </label>
+  );
+}
+
+function Section({ title, children, open = false }: { title: string; children: ReactNode; open?: boolean }) {
+  return (
+    <details className="fsec" open={open}>
+      <summary>{title}</summary>
+      <div className="fsec-body">{children}</div>
+    </details>
+  );
+}
+
+const GARMENTS: GarmentType[] = ['skirt', 'sleeve_caps', 'neck_roll', 'fur_cape'];
+const HEADWEAR: HeadwearType[] = ['headband', 'beanie', 'brim_hat', 'helmet'];
+const ACCESSORIES: AccessoryType[] = ['football', 'ring_earrings', 'fang_necklace', 'mask', 'hair_tie'];
+
+interface FormProps {
+  character: CharacterSpec;
+  palette: PaletteColor[];
+  onChange: (c: CharacterSpec) => void;
+  lang: Lang;
+  t: T;
+  /** Name of an item type, in her language (from the engine's recipe titles). */
+  itemLabel: (type: string) => string;
+}
+
+export function CharacterForm({ character: ch, palette, onChange, lang, t, itemLabel }: FormProps) {
+  const up = (p: Partial<CharacterSpec>) => onChange({ ...ch, ...p });
+  const outfit = (p: Partial<OutfitSpec>) => up({ outfit: { ...ch.outfit, ...p } });
+  const face = (p: Partial<FaceSpec>) => up({ face: { ...ch.face, ...p } });
+  const hair = (p: Partial<HairSpec>) => ch.hair && up({ hair: { ...ch.hair, ...p } });
+  const C = (label: UIKey, value: string | undefined, set: (v: string | undefined) => void, allowNone = false) => (
+    <ColorPick label={t(label)} value={value} onChange={set} palette={palette} lang={lang} t={t} allowNone={allowNone} />
+  );
+  const req = (set: (v: string) => void) => (v: string | undefined) => v && set(v);
+  const firstColor = ch.outfit.top;
+  const uid = (prefix: string, xs: { id: string }[]) => {
+    let i = xs.length + 1;
+    while (xs.some((x) => x.id === `${prefix}${i}`)) i++;
+    return `${prefix}${i}`;
+  };
+
+  const replace = <X extends { id: string }>(xs: X[], x: X) => xs.map((y) => (y.id === x.id ? x : y));
+  const garment = (g: GarmentSpec) => up({ garments: replace(ch.garments, g) });
+  const headwear = (h: HeadwearSpec) => up({ headwear: replace(ch.headwear, h) });
+  const accessory = (a: AccessorySpec) => up({ accessories: replace(ch.accessories, a) });
+  const detail = (d: DetailSpec) => up({ details: replace(ch.details, d) });
+
+  const hairTech: 'none' | 'cap' | 'cap_ridged' | 'locs' | 'loop_fur' = !ch.hair
+    ? 'none'
+    : ch.hair.technique === 'cap'
+      ? ch.hair.texture === 'ridged' ? 'cap_ridged' : 'cap'
+      : ch.hair.technique;
+  const setHairTech = (v: typeof hairTech) => {
+    if (v === 'none') return up({ hair: undefined });
+    const base: HairSpec = ch.hair ?? { color: 'dark_brown', technique: 'cap', lengthCm: 0 };
+    up({ hair: { ...base, technique: v === 'cap_ridged' ? 'cap' : v, texture: v === 'cap_ridged' ? 'ridged' : v === 'cap' ? 'smooth' : base.texture } });
+  };
+
+  const card = (key: string, title: string, onRemove: () => void, body: ReactNode) => (
+    <div className="icard" key={key}>
+      <div className="icard-head">
+        <strong>{title}</strong>
+        <button type="button" className="link" onClick={onRemove}>{t('remove')}</button>
+      </div>
+      {body}
+    </div>
+  );
+
+  return (
+    <div className="cform">
+      <label className="frow name">
+        <span className="cpick-label">{t('name')}</span>
+        <input type="text" value={ch.name[lang]} onChange={(e) => up({ name: { pt: e.target.value, en: e.target.value } })} />
+      </label>
+
+      <Section title={t('secBody')} open>
+        {C('skin', ch.outfit.skin, req((v) => outfit({ skin: v, hands: ch.outfit.hands === ch.outfit.skin ? v : ch.outfit.hands })))}
+        {C('hands', ch.outfit.hands, req((v) => outfit({ hands: v })))}
+        {C('topColor', ch.outfit.top, req((v) => outfit({ top: v })))}
+        <Seg label={t('sleeves')} value={ch.outfit.sleeves} onChange={(v) => outfit({ sleeves: v })} options={[['none', t('sleevesNone')], ['short', t('sleevesShort')], ['long', t('sleevesLong')]]} />
+        {C('bottomColor', ch.outfit.bottom, req((v) => outfit({ bottom: v })))}
+        {C('legsColor', ch.outfit.legs, req((v) => outfit({ legs: v })))}
+        {C('socks', ch.outfit.socks, (v) => outfit({ socks: v }), true)}
+        {C('shoes', ch.outfit.shoes, req((v) => outfit({ shoes: v })))}
+        {C('shoeStripe', ch.outfit.shoeStripe, (v) => outfit({ shoeStripe: v }), true)}
+        <Toggle label={t('boot')} checked={!!ch.outfit.boot} onChange={(v) => outfit({ boot: v ? { rows: 4, cuff: true } : undefined })} />
+        {C('collar', ch.outfit.neck, (v) => outfit({ neck: v }), true)}
+        {C('wristband', ch.outfit.wristband, (v) => outfit({ wristband: v }), true)}
+      </Section>
+
+      <Section title={t('secFace')}>
+        <Seg label={t('eyes')} value={ch.face.eyes} onChange={(v) => face({ eyes: v })} options={[['safety', t('eyesSafety')], ['embroidered', t('eyesEmbroidered')]]} />
+        {C('eyeColor', ch.face.eyeColor, req((v) => face({ eyeColor: v })))}
+        {C('brows', ch.face.brows, (v) => face({ brows: v }), true)}
+        {C('lashes', ch.face.lashes, (v) => face({ lashes: v }), true)}
+        {C('nose', ch.face.nose, (v) => face({ nose: v }), true)}
+        {C('mouth', ch.face.mouth, (v) => face({ mouth: v }), true)}
+        {C('blush', ch.face.blush, (v) => face({ blush: v }), true)}
+        <Toggle label={t('ears')} checked={!!ch.face.ears} onChange={(v) => face({ ears: v || undefined })} />
+      </Section>
+
+      <Section title={t('secHair')}>
+        <Seg
+          label={t('hairTechnique')}
+          value={hairTech}
+          onChange={setHairTech}
+          options={[['none', t('none')], ['cap', t('hairCap')], ['cap_ridged', t('hairCapRidged')], ['locs', t('hairLocs')], ['loop_fur', t('hairFur')]]}
+        />
+        {ch.hair && (
+          <>
+            {C('hairColor', ch.hair.color, req((v) => hair({ color: v, facial: ch.hair?.facial && { ...ch.hair.facial, color: v } })))}
+            <Num label={t('hairLength')} value={ch.hair.lengthCm} min={0} max={20} step={0.5} unit="cm" onChange={(v) => hair({ lengthCm: v })} />
+            <Toggle label={t('fringe')} checked={!!ch.hair.fringe?.strands} onChange={(v) => hair({ fringe: v ? { strands: 5, lengthCm: 3 } : undefined })} />
+            {!!ch.hair.fringe?.strands && (
+              <>
+                <Num label={t('fringeStrands')} value={ch.hair.fringe.strands} min={1} max={12} step={1} onChange={(v) => hair({ fringe: { ...ch.hair!.fringe!, strands: v } })} />
+                <Num label={t('lengthCm')} value={ch.hair.fringe.lengthCm} min={1} max={8} step={0.5} unit="cm" onChange={(v) => hair({ fringe: { ...ch.hair!.fringe!, lengthCm: v } })} />
+              </>
+            )}
+            <Toggle label={t('beard')} checked={!!ch.hair.facial?.beard} onChange={(v) => hair({ facial: { color: ch.hair!.color, moustache: !!ch.hair!.facial?.moustache, beard: v } })} />
+            <Toggle label={t('moustache')} checked={!!ch.hair.facial?.moustache} onChange={(v) => hair({ facial: { color: ch.hair!.color, beard: !!ch.hair!.facial?.beard, moustache: v } })} />
+          </>
+        )}
+      </Section>
+
+      <Section title={t('secItems')} open={ch.garments.length + ch.headwear.length + ch.accessories.length + ch.details.length > 0}>
+        {ch.garments.map((g) =>
+          card(g.id, g.type === 'top' ? t('top') : itemLabel(g.type), () => up({ garments: ch.garments.filter((x) => x.id !== g.id) }), (
+            <>
+              {C('color', g.color, req((v) => garment({ ...g, color: v })))}
+              {(g.type === 'skirt' || g.type === 'sleeve_caps') && C('trim', g.trim, (v) => garment({ ...g, trim: v }), true)}
+              {g.type === 'skirt' && (
+                <>
+                  <Seg label={t('flare')} value={g.flare ?? 'a_line'} onChange={(v) => garment({ ...g, flare: v })} options={[['a_line', t('flareALine')], ['full', t('flareFull')]]} />
+                  <Num label={t('lengthCm')} value={g.lengthCm ?? 5} min={2} max={15} step={0.5} unit="cm" onChange={(v) => garment({ ...g, lengthCm: v })} />
+                </>
+              )}
+              {g.type === 'fur_cape' && <Num label={t('lengthCm')} value={g.lengthCm ?? 1.8} min={1} max={5} step={0.1} unit="cm" onChange={(v) => garment({ ...g, lengthCm: v })} />}
+            </>
+          )),
+        )}
+        {ch.headwear.map((h) =>
+          card(h.id, itemLabel(h.type), () => up({ headwear: ch.headwear.filter((x) => x.id !== h.id) }), (
+            <>
+              {C('color', h.color, req((v) => headwear({ ...h, color: v })))}
+              {h.type !== 'headband' && C('accent', h.accent, (v) => headwear({ ...h, accent: v }), true)}
+              {h.type === 'headband' && <Toggle label={t('bead')} checked={!!h.bead} onChange={(v) => headwear({ ...h, bead: v })} />}
+              {h.type === 'beanie' && <Seg label={t('brim')} value={h.brim === 'upturned' ? 'upturned' : 'none'} onChange={(v) => headwear({ ...h, brim: v === 'none' ? undefined : v })} options={[['none', t('brimNone')], ['upturned', t('brimUpturned')]]} />}
+              {h.type === 'brim_hat' && <Seg label={t('brim')} value={h.brim ?? 'wide'} onChange={(v) => headwear({ ...h, brim: v })} options={[['wide', t('brimWide')], ['upturned', t('brimUpturned')], ['ruffled', t('brimRuffled')]]} />}
+            </>
+          )),
+        )}
+        {ch.accessories.map((a) =>
+          card(a.id, itemLabel(a.type), () => up({ accessories: ch.accessories.filter((x) => x.id !== a.id) }), (
+            <>
+              {C('color', a.color, req((v) => accessory({ ...a, color: v })))}
+              {(a.type === 'football' || a.type === 'fang_necklace' || a.type === 'mask') && C('accent', a.accent, (v) => accessory({ ...a, accent: v }), true)}
+              {a.type === 'mask' && C('accent2', a.accent2, (v) => accessory({ ...a, accent2: v }), true)}
+              {a.type === 'mask' && <Num label={t('sizeCm')} value={a.sizeCm ?? 12} min={4} max={20} step={1} unit="cm" onChange={(v) => accessory({ ...a, sizeCm: v })} />}
+              {a.type === 'fang_necklace' && <Num label={t('count')} value={a.count ?? 5} min={1} max={9} step={1} onChange={(v) => accessory({ ...a, count: v })} />}
+              {a.type === 'football' && <Seg label={t('heldIn')} value={a.heldIn ?? 'right_hand'} onChange={(v) => accessory({ ...a, heldIn: v })} options={[['right_hand', t('rightHand')], ['left_hand', t('leftHand')]]} />}
+            </>
+          )),
+        )}
+        {ch.details.map((d) =>
+          card(d.id, t('numberDetail'), () => up({ details: ch.details.filter((x) => x.id !== d.id) }), (
+            <>
+              <label className="frow">
+                <span className="cpick-label">{t('numberValue')}</span>
+                <input type="text" inputMode="numeric" maxLength={2} value={d.value} onChange={(e) => detail({ ...d, value: e.target.value.replace(/\D/g, '').slice(0, 2) || '0' })} />
+              </label>
+              {C('color', d.color, req((v) => detail({ ...d, color: v })))}
+              <Seg label={t('where')} value={d.on} onChange={(v) => detail({ ...d, on: v })} options={[['front', t('front')], ['back', t('backSide')], ['front_and_back', t('frontBack')]]} />
+            </>
+          )),
+        )}
+        <select
+          className="add"
+          value=""
+          aria-label={t('add')}
+          onChange={(e) => {
+            const [kind, type] = e.target.value.split(':');
+            if (kind === 'g') up({ garments: [...ch.garments, { id: uid(type, ch.garments), type: type as GarmentType, color: firstColor, ...(type === 'skirt' ? { flare: 'a_line' as const, lengthCm: 5 } : {}) }] });
+            if (kind === 'h') up({ headwear: [...ch.headwear, { id: uid(type, ch.headwear), type: type as HeadwearType, color: firstColor, ...(type === 'brim_hat' ? { brim: 'wide' as const } : {}) }] });
+            if (kind === 'a') up({ accessories: [...ch.accessories, { id: uid(type, ch.accessories), type: type as AccessoryType, color: firstColor, ...(type === 'football' ? { accent: 'white', heldIn: 'right_hand' as const } : {}) }] });
+            if (kind === 'd') up({ details: [...ch.details, { id: uid('number', ch.details), type: 'number', value: '1', color: 'white', on: 'front_and_back' }] });
+          }}
+        >
+          <option value="">{t('add')}</option>
+          <optgroup label={t('garments')}>
+            {GARMENTS.filter((g) => g !== 'skirt' || !ch.garments.some((x) => x.type === 'skirt')).map((g) => (
+              <option key={g} value={`g:${g}`}>{itemLabel(g)}</option>
+            ))}
+          </optgroup>
+          <optgroup label={t('headwear')}>
+            {HEADWEAR.map((h) => (
+              <option key={h} value={`h:${h}`}>{itemLabel(h)}</option>
+            ))}
+          </optgroup>
+          <optgroup label={t('accessories')}>
+            {ACCESSORIES.map((a) => (
+              <option key={a} value={`a:${a}`}>{itemLabel(a)}</option>
+            ))}
+          </optgroup>
+          <optgroup label={t('details')}>
+            <option value="d:number">{t('numberDetail')}</option>
+          </optgroup>
+        </select>
+      </Section>
+
+      <Section title={t('secNotCrochet')} open={ch.notCrochet.length > 0}>
+        {[...ch.notCrochet, { pt: '', en: '' }].map((x, i) => (
+          <input
+            key={i}
+            type="text"
+            className="nc"
+            placeholder={t('notCrochetPlaceholder')}
+            value={x[lang]}
+            onChange={(e) => {
+              const v = e.target.value;
+              const list = [...ch.notCrochet];
+              if (i === list.length) list.push({ pt: v, en: v });
+              else list[i] = { pt: v, en: v };
+              up({ notCrochet: list.filter((y) => y.pt.trim() || y.en.trim()) });
+            }}
+          />
+        ))}
+      </Section>
+    </div>
+  );
+}

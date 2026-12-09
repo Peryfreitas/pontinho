@@ -1,5 +1,5 @@
 // Offline cache: serve what we have, refresh it in the background (stale-while-revalidate).
-const CACHE = 'pontinho-v2';
+const CACHE = 'pontinho-v3';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icon.svg'];
 
 self.addEventListener('install', (event) => {

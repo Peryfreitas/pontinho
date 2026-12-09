@@ -1,6 +1,6 @@
 export * from './types';
 export * from './spec';
-export { makeGauge, gaugeForHook, gaugeFromDisc, DEFAULT_GAUGE, V0_ROW_CM_PER_HOOK_MM } from './gauge';
+export { makeGauge, gaugeForHook, gaugeFromDisc, DEFAULT_GAUGE, STITCH_SIZE, V0_ROW_CM_PER_HOOK_MM } from './gauge';
 export { measure, transition, flatTransition } from './distribute';
 export { classicCounts, latheCounts, circleProfile, footballProfile, eyeSizeFor, eyeSizeFromCurve, halfPerimeter } from './geometry';
 export { dimsFromTemplate, dimsFromRatios, dimsFromBase, STANDING_CHIBI } from './dims';

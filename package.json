@@ -4,7 +4,7 @@
   "description": "Reference image → amigurumi crochet recipes (PT-BR / EN-US). Runs fully in the browser.",
   "workspaces": ["packages/*", "apps/*"],
   "scripts": {
-    "test": "npm run test -w @pontinho/engine",
+    "test": "npm run test -w @pontinho/engine && npm run test -w @pontinho/web",
     "typecheck": "npm run typecheck -w @pontinho/engine && npm run typecheck -w @pontinho/web",
     "examples": "npm run examples -w @pontinho/engine",
     "dev": "npm run dev -w @pontinho/web",
