@@ -11,7 +11,8 @@ export type Block =
   | { t: 'subtitle'; text: string }
   | { t: 'h'; text: string }
   | { t: 'p'; text: string; tone?: 'note' | 'warn' }
-  | { t: 'row'; label: string; text: string; count: string }
+  /** from/to: the first and last round when identical rounds are written as one ("Rnds 4-6"). */
+  | { t: 'row'; label: string; text: string; count: string; from?: number; to?: number }
   | { t: 'color'; text: string; hex?: string }
   | { t: 'list'; title?: string; items: string[]; ordered?: boolean };
 
@@ -119,7 +120,7 @@ export class Renderer {
       if (r.loop === 'BLO') text = (pt ? 'Pela alça de trás: ' : '(BLO) ') + text;
       if (r.loop === 'FLO') text = (pt ? 'Pela alça da frente: ' : '(FLO) ') + text;
       if (flat && j < p.rows.length - 1) text += pt ? ' — 1 corr, vire' : ' — ch 1, turn';
-      out.push({ t: 'row', label, text, count: `(${p.rows[j].count})` });
+      out.push({ t: 'row', label, text, count: `(${p.rows[j].count})`, ...(a !== b ? { from: a, to: b } : {}) });
       for (const n of p.rows[j].notes ?? []) out.push({ t: 'p', text: this.t(n), tone: 'note' });
       i = j;
     }

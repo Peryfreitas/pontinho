@@ -19,7 +19,7 @@ import {
   type YarnClass,
 } from '@pontinho/engine';
 import { UI, fill, type UIKey } from './i18n';
-import { RecipeView, rowKeys } from './RecipeView';
+import { RecipeView, roundsDone, rowKeys, tickKeys } from './RecipeView';
 import { PictureEditor, type EditorResult } from './editor/PictureEditor';
 import { SaveDialog, SavedRecipes } from './SavedRecipes';
 import { APP_VERSION, kvGet, kvSet, newId, putRecipe, saveProgress, type ProjectInput, type SavedRecipe, type Settings } from './store';
@@ -205,10 +205,14 @@ export default function App() {
   const current = rendered[Math.min(active, rendered.length - 1)];
   const shown = view === 'all' ? rendered : current ? [current] : [];
   const allKeys = shown.flatMap(rowKeys);
-  const ticked = allKeys.filter((k) => done.has(k)).length;
+  const ticked = shown.reduce((n, x) => n + roundsDone(x, done), 0);
 
-  const toggleDone = (key: string) => setDoneList((l) => (l.includes(key) ? l.filter((x) => x !== key) : [...l, key]));
-  const resetDone = () => setDoneList((l) => l.filter((k) => !allKeys.includes(k)));
+  const changeDone = (add: string[], remove: string[]) =>
+    setDoneList((l) => [...l.filter((k) => !remove.includes(k)), ...add.filter((k) => !l.includes(k))]);
+  const resetDone = () => {
+    const all = new Set(shown.flatMap(tickKeys));
+    setDoneList((l) => l.filter((k) => !all.has(k)));
+  };
 
   const toggle = (key: string) =>
     setSelection((sel) => {
@@ -620,7 +624,7 @@ export default function App() {
                 )}
               </div>
               {shown.map((x) => (
-                <RecipeView key={x.id} recipe={x} done={done} onToggle={toggleDone} />
+                <RecipeView key={x.id} recipe={x} done={done} onChange={changeDone} />
               ))}
             </>
           )}

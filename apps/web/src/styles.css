@@ -184,7 +184,7 @@ output { font-weight: 700; }
 
 .row {
   display: grid;
-  grid-template-columns: auto 4.2rem minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(4.2rem, max-content) minmax(0, 1fr) auto;
   gap: 0.6rem;
   align-items: baseline;
   padding: 0.35rem 0.4rem;
@@ -197,10 +197,22 @@ output { font-weight: 700; }
 .row-label { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .row-count { color: var(--muted); font-variant-numeric: tabular-nums; }
 .row.done .row-text, .row.done .row-label { color: var(--muted); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--ok) 60%, transparent); }
+/* A run of identical rounds ("Rnds 4-6"): tap the row to tick its rounds one by one. */
+.row.run { grid-template-columns: auto minmax(4.2rem, max-content) minmax(0, 1fr) auto auto; }
+.run-toggle { align-self: center; font-size: 0.78rem; padding: 0.1rem 0.5rem; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.run-toggle .chev { display: inline-block; transition: transform 0.15s; }
+.row-run.open .run-toggle .chev { transform: rotate(180deg); }
+.run-rounds { display: flex; flex-wrap: wrap; gap: 0.4rem; padding: 0.15rem 0.4rem 0.55rem 2.1rem; }
+.run-round { display: inline-flex; align-items: center; gap: 0.35rem; min-width: 3.2rem; padding: 0.3rem 0.65rem; border: 1px solid var(--line); border-radius: 999px; background: white; font-variant-numeric: tabular-nums; cursor: pointer; }
+.run-round:hover { background: var(--accent-soft); }
+.run-round input { accent-color: var(--ok); margin: 0; }
+.run-round.done { color: var(--muted); background: color-mix(in srgb, var(--ok) 12%, white); border-color: color-mix(in srgb, var(--ok) 40%, white); }
 
 @media (max-width: 520px) {
   .brand p { display: none; }
-  .row { grid-template-columns: auto 3.1rem minmax(0, 1fr) auto; gap: 0.45rem; padding: 0.35rem 0.25rem; }
+  .row { grid-template-columns: auto minmax(3.1rem, max-content) minmax(0, 1fr) auto; gap: 0.45rem; padding: 0.35rem 0.25rem; }
+  .row.run { grid-template-columns: auto minmax(3.1rem, max-content) minmax(0, 1fr) auto auto; }
+  .run-rounds { padding-left: 1.6rem; }
   .recipe { padding: 1rem 0.8rem; }
 }
 .jump { display: none; width: 100%; background: var(--accent); color: var(--accent-ink); border-color: var(--accent); padding: 0.7rem; font-weight: 700; }
@@ -217,7 +229,8 @@ output { font-weight: 700; }
   .row { padding: 0.1rem 0; }
   .row:nth-of-type(even) { background: none; }
   .row input { display: none; }
-  .row { grid-template-columns: 3.6rem minmax(0, 1fr) auto; }
+  .row, .row.run { grid-template-columns: minmax(3.6rem, max-content) minmax(0, 1fr) auto; }
+  .run-toggle, .run-rounds { display: none !important; }
 }
 
 .field { display: grid; gap: 0.35rem; }
