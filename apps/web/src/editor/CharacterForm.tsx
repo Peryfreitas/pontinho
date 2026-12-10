@@ -2,7 +2,7 @@
 import { createContext, useContext, useState, type ReactNode } from 'react';
 import {
   BODY_PLANS, defaultExtra, EXTRA_KINDS, EXTRA_PLACES, EXTRA_SHAPE,
-  type AccessorySpec, type AccessoryType, type CharacterSpec, type DetailSpec, type ExtraKind, type ExtraOutline, type ExtraSpec,
+  type AccessorySpec, type AccessoryType, type BodyPlan, type CharacterSpec, type DetailSpec, type ExtraKind, type ExtraOutline, type ExtraSpec,
   type FaceSpec, type GarmentSpec, type GarmentType, type HairSpec, type HeadwearSpec, type HeadwearType, type Lang, type OutfitSpec,
   type PaletteColor,
 } from '@pontinho/engine';
@@ -169,6 +169,15 @@ interface FormProps {
   heightCm?: number;
 }
 
+type OutfitRow = 'skin' | 'hands' | 'topColor' | 'sleeves' | 'bottomColor' | 'legsColor' | 'socks' | 'shoes' | 'shoeStripe' | 'boot' | 'collar' | 'wristband';
+/** Per body plan: rows renamed (a key) or left out (null); rows not listed keep the standing doll's name. */
+const OUTFIT_ROWS: Partial<Record<BodyPlan, Partial<Record<OutfitRow, UIKey | null>>>> = {
+  round_feet: { topColor: 'lbl_round_top', bottomColor: null, legsColor: null, socks: null, shoes: 'feet', shoeStripe: null, boot: null, collar: null },
+  four_legs: { skin: 'lbl_four_skin', hands: null, topColor: 'lbl_four_top', sleeves: null, bottomColor: null, legsColor: 'lbl_four_legs', socks: null, shoes: 'lbl_four_shoes', shoeStripe: null, boot: null, collar: null, wristband: null },
+  half_horse: { topColor: 'lbl_half_top', bottomColor: 'lbl_horse_bottom', legsColor: 'lbl_horse_legs', socks: null, shoes: 'lbl_horse_shoes', shoeStripe: null, boot: null },
+  half_fish: { topColor: 'lbl_half_top', bottomColor: 'lbl_fish_bottom', legsColor: null, socks: null, shoes: 'lbl_fish_shoes', shoeStripe: null, boot: null },
+};
+
 export function CharacterForm({ character: ch, palette, onChange, lang, t, itemLabel, heightCm = 25 }: FormProps) {
   const tracer = useContext(TracerContext);
   const up = (p: Partial<CharacterSpec>) => onChange({ ...ch, ...p });
@@ -179,6 +188,11 @@ export function CharacterForm({ character: ch, palette, onChange, lang, t, itemL
     <ColorPick label={t(label)} value={value} onChange={set} palette={palette} lang={lang} t={t} allowNone={allowNone} />
   );
   const req = (set: (v: string) => void) => (v: string | undefined) => v && set(v);
+  /** The body rows this body plan uses, under its own names (null: the row does nothing for this body). */
+  const row = (key: OutfitRow): UIKey | null => {
+    const r = OUTFIT_ROWS[ch.template]?.[key];
+    return r === undefined ? key : r;
+  };
   const firstColor = ch.outfit.top;
   const uid = (prefix: string, xs: { id: string }[]) => {
     let i = xs.length + 1;
@@ -232,18 +246,18 @@ export function CharacterForm({ character: ch, palette, onChange, lang, t, itemL
       <p className="hint">{t(`planHint_${ch.template}`)}</p>
 
       <Section title={t('secBody')} open>
-        {C('skin', ch.outfit.skin, req((v) => outfit({ skin: v, hands: ch.outfit.hands === ch.outfit.skin ? v : ch.outfit.hands })))}
-        {C('hands', ch.outfit.hands, req((v) => outfit({ hands: v })))}
-        {C('topColor', ch.outfit.top, req((v) => outfit({ top: v })))}
-        <Seg label={t('sleeves')} value={ch.outfit.sleeves} onChange={(v) => outfit({ sleeves: v })} options={[['none', t('sleevesNone')], ['short', t('sleevesShort')], ['long', t('sleevesLong')]]} />
-        {C('bottomColor', ch.outfit.bottom, req((v) => outfit({ bottom: v })))}
-        {C('legsColor', ch.outfit.legs, req((v) => outfit({ legs: v })))}
-        {C('socks', ch.outfit.socks, (v) => outfit({ socks: v }), true)}
-        {C('shoes', ch.outfit.shoes, req((v) => outfit({ shoes: v })))}
-        {C('shoeStripe', ch.outfit.shoeStripe, (v) => outfit({ shoeStripe: v }), true)}
-        <Toggle label={t('boot')} checked={!!ch.outfit.boot} onChange={(v) => outfit({ boot: v ? { rows: 4, cuff: true } : undefined })} />
-        {C('collar', ch.outfit.neck, (v) => outfit({ neck: v }), true)}
-        {C('wristband', ch.outfit.wristband, (v) => outfit({ wristband: v }), true)}
+        {row('skin') && C(row('skin')!, ch.outfit.skin, req((v) => outfit({ skin: v, hands: ch.outfit.hands === ch.outfit.skin ? v : ch.outfit.hands })))}
+        {row('hands') && C(row('hands')!, ch.outfit.hands, req((v) => outfit({ hands: v })))}
+        {row('topColor') && C(row('topColor')!, ch.outfit.top, req((v) => outfit({ top: v })))}
+        {row('sleeves') && <Seg label={t('sleeves')} value={ch.outfit.sleeves} onChange={(v) => outfit({ sleeves: v })} options={[['none', t('sleevesNone')], ['short', t('sleevesShort')], ['long', t('sleevesLong')]]} />}
+        {row('bottomColor') && C(row('bottomColor')!, ch.outfit.bottom, req((v) => outfit({ bottom: v })))}
+        {row('legsColor') && C(row('legsColor')!, ch.outfit.legs, req((v) => outfit({ legs: v })))}
+        {row('socks') && C(row('socks')!, ch.outfit.socks, (v) => outfit({ socks: v }), true)}
+        {row('shoes') && C(row('shoes')!, ch.outfit.shoes, req((v) => outfit({ shoes: v })))}
+        {row('shoeStripe') && C(row('shoeStripe')!, ch.outfit.shoeStripe, (v) => outfit({ shoeStripe: v }), true)}
+        {row('boot') && <Toggle label={t('boot')} checked={!!ch.outfit.boot} onChange={(v) => outfit({ boot: v ? { rows: 4, cuff: true } : undefined })} />}
+        {row('collar') && C(row('collar')!, ch.outfit.neck, (v) => outfit({ neck: v }), true)}
+        {row('wristband') && C(row('wristband')!, ch.outfit.wristband, (v) => outfit({ wristband: v }), true)}
       </Section>
 
       <Section title={t('secFace')}>

@@ -138,10 +138,13 @@ export interface ExtraSpec {
 /**
  * What she is making (roadmap item 5): the body plan sets which base pieces there are and how they go together.
  * - chibi_standing: her standing doll (head, body, arms, legs);
- * - round_feet: one ball for head and body, with feet and little arms (a round king, a chick, a blob monster).
+ * - round_feet: one ball for head and body, with feet and little arms (a round king, a chick, a blob monster);
+ * - four_legs: a head on a lying body with four legs (a cat, a horse, a dragon);
+ * - half_horse: the doll's head, torso and arms on a horse's body with four legs (a centaur);
+ * - half_fish: the doll's head, torso and arms on a fish tail with a fin (a mermaid).
  */
-export type BodyPlan = 'chibi_standing' | 'round_feet';
-export const BODY_PLANS: BodyPlan[] = ['chibi_standing', 'round_feet'];
+export type BodyPlan = 'chibi_standing' | 'round_feet' | 'four_legs' | 'half_horse' | 'half_fish';
+export const BODY_PLANS: BodyPlan[] = ['chibi_standing', 'round_feet', 'four_legs', 'half_horse', 'half_fish'];
 
 export interface CharacterSpec {
   id: string;

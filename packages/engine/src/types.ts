@@ -184,6 +184,12 @@ export interface Dims {
     join: 'joined' | 'sewn';
     standing: boolean;
   };
+  /**
+   * Four legs and half horse: the lying body, a closed oval worked from the back end to the chest.
+   * Half fish: `tail` is the mermaid's tail (a tube from the fin to the torso) and its fin.
+   */
+  trunk?: { max: number; incRows: number; plainRows: number; rows: number };
+  tail?: { lengthCm: number; baseCm: number; tipCm: number; finLengthCm: number; finWidthCm: number };
 }
 
 /** "My bases": the doll she already makes. Only the key numbers; the rest is derived. */

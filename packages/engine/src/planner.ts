@@ -8,7 +8,7 @@
 import type { Dims, Localized, Materials, Msg, PaletteColor, Recipe } from './types';
 import type { Fit, Project } from './spec';
 import { DEFAULT_GAUGE, gaugeForHook, makeGauge } from './gauge';
-import { dimsForRound, dimsFromBase, dimsFromRatios, dimsFromTemplate } from './dims';
+import { dimsForFourLegs, dimsForHalf, dimsForRound, dimsFromBase, dimsFromRatios, dimsFromTemplate } from './dims';
 import { CLASSIC } from './calibration';
 import { m } from './build';
 import { type Ctx, type RecipeDraft, bodyLayout, draft } from './parts/ctx';
@@ -16,7 +16,10 @@ import { headRecipe, hairRecipe } from './parts/head';
 import { armLayout, armsRecipe, bodyRecipe, colourPlanRecipe, legLayout, legsRecipe } from './parts/body';
 import { accessoryRecipe, detailRecipe, garmentRecipe, headwearRecipe } from './parts/items';
 import { extraRecipe } from './parts/extras';
-import { ballRecipe, feetRecipe, littleArmsRecipe, ontoBall, roundAssembly } from './parts/plans';
+import {
+  ballRecipe, beastAssembly, beastHeadRecipe, feetRecipe, fishTailRecipe, fourLegsRecipe, littleArmsRecipe, ontoBall, ontoTrunk,
+  roundAssembly, tailOntoHorse, trunkLayout, trunkRecipe,
+} from './parts/plans';
 import { estimate } from './estimate';
 import { type Issue, validateProject } from './validate';
 import { classicCounts } from './geometry';
@@ -39,20 +42,27 @@ export interface Output {
   cover: Cover;
   issues: Issue[];
   palette: PaletteColor[];
+  /** Pieces a body plan calls by another name (the doll's body is a centaur's torso), for the positions' text. */
+  pieceNames?: Record<string, Msg>;
 }
 
 function resolveDims(p: Project): Dims {
   const f = p.fit;
-  if (p.character.template === 'round_feet') {
-    // Her base is a standing doll: a round body only takes its height and gauge.
-    const base = f.mode === 'my_base' ? dimsFromBase(f.base) : null;
-    const g = base?.gauge ?? makeGauge((f.mode !== 'my_base' && f.gauge) || DEFAULT_GAUGE);
-    const heightCm = base?.heightCm ?? (f.mode === 'whole_character' ? f.heightCm : (f.mode === 'standalone' && f.heightCm) || 20);
-    return dimsForRound(heightCm, g, p.character.headShape);
-  }
-  if (f.mode === 'my_base') return dimsFromBase(f.base);
+  const plan = p.character.template;
   // A calibration under study (training scripts) or the classic-doll proportions use the ratio template.
   const cal = p.options?.calibration ?? (p.character.proportions === 'classic' ? CLASSIC : undefined);
+  if (plan !== 'chibi_standing') {
+    // Her base is a standing doll: the other bodies only take its height and gauge.
+    const base = f.mode === 'my_base' ? dimsFromBase(f.base) : null;
+    const g = base?.gauge ?? makeGauge((f.mode !== 'my_base' && f.gauge) || DEFAULT_GAUGE, plan === 'half_horse' || plan === 'half_fish' ? cal : undefined);
+    const heightCm = base?.heightCm ?? (f.mode === 'whole_character' ? f.heightCm : (f.mode === 'standalone' && f.heightCm) || 20);
+    const shape = p.character.headShape;
+    if (plan === 'round_feet') return dimsForRound(heightCm, g, shape);
+    if (plan === 'four_legs') return dimsForFourLegs(heightCm, g, shape);
+    const upper = cal ? dimsFromRatios(heightCm, g, shape, cal) : dimsFromTemplate(heightCm, g, shape);
+    return dimsForHalf(upper, plan === 'half_horse' ? 'horse' : 'fish');
+  }
+  if (f.mode === 'my_base') return dimsFromBase(f.base);
   const g = makeGauge(f.gauge ?? DEFAULT_GAUGE, cal);
   const heightCm = f.mode === 'whole_character' ? f.heightCm : (f.heightCm ?? 20);
   return cal ? dimsFromRatios(heightCm, g, p.character.headShape, cal) : dimsFromTemplate(heightCm, g, p.character.headShape);
@@ -73,6 +83,7 @@ function expand(p: Project): Selection {
       case 'entire':
         s.entire = s.head = s.body = s.arms = s.legs = true;
         if (ch.template === 'round_feet') s.body = false; // the ball is head and body
+        if (ch.template === 'four_legs') s.arms = false;
         s.hair = !!ch.hair;
         all(ch.garments, s.garments);
         all(ch.headwear, s.headwear);
@@ -114,10 +125,17 @@ export function generate(p: Project): Output {
   const dims = resolveDims(p);
   const s = expand(p);
   const ch = p.character;
-  const round = ch.template === 'round_feet';
+  const plan = ch.template;
+  const round = plan === 'round_feet';
+  const four = plan === 'four_legs';
+  const horse = plan === 'half_horse';
+  const fish = plan === 'half_fish';
+  const half = horse || fish;
+  const other = plan !== 'chibi_standing';
   if (round) s.body = false;
-  // A round body is never fitted to her doll base: its pieces are all made here and sewn together.
-  const mode = round && p.fit.mode === 'my_base' ? 'whole_character' : p.fit.mode;
+  if (four) s.arms = false;
+  // The other bodies are never fitted to her doll base: their pieces are all made here and sewn together.
+  const mode = other && p.fit.mode === 'my_base' ? 'whole_character' : p.fit.mode;
   const topSpec = ch.garments.find((g) => g.type === 'top');
   const c: Ctx = {
     dims,
@@ -133,13 +151,28 @@ export function generate(p: Project): Output {
     garmentGauge: gaugeForHook(dims.gauge, dims.gauge.hookMm + 0.75),
   };
 
-  if (round) c.legsJoined = c.armsJoined = c.headSocket = false;
+  if (round || four) c.legsJoined = c.armsJoined = c.headSocket = false;
+  // Half and half: the doll's torso has a closed base, sewn onto the horse or into the tail.
+  if (half) c.legsJoined = false;
 
   const drafts: RecipeDraft[] = [];
   if (round) {
     if (s.legs) drafts.push(feetRecipe(c));
     if (s.arms) drafts.push(littleArmsRecipe(c));
     if (s.head) drafts.push(ballRecipe(c));
+  } else if (four) {
+    if (s.legs) drafts.push(fourLegsRecipe(c));
+    if (s.body) drafts.push(trunkRecipe(c, false));
+    if (s.head) drafts.push(beastHeadRecipe(c));
+  } else if (half) {
+    if (s.legs) drafts.push(...(horse ? [fourLegsRecipe(c), trunkRecipe(c, true)] : [fishTailRecipe(c)]));
+    if (s.arms) drafts.push(armsRecipe(c));
+    // The doll's body is only her torso here: call it that, next to the horse's body or the tail.
+    if (s.body) {
+      const r = bodyRecipe(c);
+      drafts.push({ ...r, title: m('recipe_torso'), pieces: r.pieces.map((p) => (p.id === 'body' ? { ...p, name: m('piece_torso') } : p)) });
+    }
+    if (s.head) drafts.push(headRecipe(c));
   } else {
     if (s.legs) drafts.push(legsRecipe(c));
     if (s.arms) drafts.push(armsRecipe(c));
@@ -151,8 +184,8 @@ export function generate(p: Project): Output {
     const h = hairRecipe(c);
     if (h) drafts.push(h);
   }
-  // A round body has no garment pieces yet: its top is the colour of the ball's lower half.
-  for (const gs of round ? [] : ch.garments) if (s.garments.has(gs.id)) {
+  // The other bodies have no garment pieces yet: their top is a colour of the body.
+  for (const gs of other ? [] : ch.garments) if (s.garments.has(gs.id)) {
     const r = garmentRecipe(c, gs);
     if (r) drafts.push(r);
   }
@@ -165,8 +198,19 @@ export function generate(p: Project): Output {
       d.placements = d.placements.map((pl) => ontoBall(c, pl));
       d.connects = d.connects.map((x) => (['piece_head', 'piece_body', 'piece_top'].includes((x.p?.piece as { key?: string } | undefined)?.key ?? '') ? { ...x, p: { ...x.p, piece: m('piece_round_body') } } : x));
     }
+  if (four) for (const d of drafts) d.placements = d.placements.map((pl) => ontoTrunk(c, pl));
+  if (horse) for (const d of drafts) d.placements = d.placements.map((pl) => tailOntoHorse(c, pl));
   const crocheted = drafts.filter((d) => d.kind !== 'colour_plan');
-  if (s.entire || crocheted.length > 1) drafts.push(round ? roundAssembly(c, drafts, s) : assemblyRecipe(c, s, drafts));
+  if (s.entire || crocheted.length > 1) {
+    if (round) drafts.push(roundAssembly(c, drafts, s));
+    else if (four) drafts.push(beastAssembly(c, drafts, s));
+    else if (half) {
+      // The doll's own notes for the upper half (no legs of its own), then how the lower half goes on.
+      const asm = assemblyRecipe(c, { ...s, legs: false }, drafts);
+      if (s.legs) asm.notes.unshift(...(horse ? [m('asm_beast_legs'), m('asm_centaur')] : [m('asm_fish_tail')]));
+      drafts.push(asm);
+    } else drafts.push(assemblyRecipe(c, s, drafts));
+  }
 
   // Reference rows for parts not generated in this run (her base, or parts of the project made separately).
   const L = bodyLayout(c, ch.garments.some((g) => g.type === 'skirt'));
@@ -177,6 +221,7 @@ export function generate(p: Project): Output {
       leg: legLayout(c).counts,
       arm: armLayout(c).counts,
       ...(round ? { round_body: classicCounts(dims.head.max, dims.head.plainRows, 6), foot: legLayout(c).counts } : {}),
+      ...(dims.trunk ? { trunk: trunkLayout(c).counts } : {}),
     },
   };
   const pieces = drafts.flatMap((d) => d.pieces);
@@ -211,6 +256,7 @@ export function generate(p: Project): Output {
     recipes,
     issues,
     palette: p.palette,
+    ...(half ? { pieceNames: { body: m('piece_torso') } } : four ? { pieceNames: { leg: m('piece_paw') } } : {}),
     cover: {
       name: ch.name,
       fit: mode,

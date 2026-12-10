@@ -9,6 +9,7 @@ import {
   gaugeFromDisc,
   renderOutput,
   toMarkdown,
+  type BodyPlan,
   type CharacterSpec,
   type Fit,
   type Lang,
@@ -108,6 +109,14 @@ interface Opened {
   sig: string;
 }
 type Measured = Record<string, { rowCm: number; stitchCm: number }>;
+
+/** What each body plan calls the base parts, where it differs from the standing doll. */
+const PART_NAMES: Partial<Record<BodyPlan, Partial<Record<(typeof BODY_PARTS)[number], UIKey>>>> = {
+  round_feet: { head: 'roundBody', legs: 'feet' },
+  four_legs: { legs: 'paws' },
+  half_horse: { body: 'torso', legs: 'horseHalf' },
+  half_fish: { body: 'torso', legs: 'fishTail' },
+};
 
 export default function App() {
   const [lang, setLang] = usePersisted<Lang>('pontinho.lang', 'pt');
@@ -431,11 +440,11 @@ export default function App() {
             </label>
             <div className={`choices${entire ? ' muted' : ''}`}>
               <div className="chips">
-                {BODY_PARTS.filter((p) => (p !== 'hair' || character.hair) && (p !== 'body' || character.template === 'chibi_standing')).map((p) => (
+                {BODY_PARTS.filter((p) => (p !== 'hair' || character.hair) && (p !== 'body' || character.template !== 'round_feet') && (p !== 'arms' || character.template !== 'four_legs')).map((p) => (
                   <label key={p} className={`chip${!entire && selection.includes(p) ? ' on' : ''}`}>
                     <input type="checkbox" disabled={entire} checked={!entire && selection.includes(p)} onChange={() => toggle(p)} />
-                    {/* On a round body the head is the whole ball, and the legs are feet. */}
-                    {t(character.template === 'round_feet' ? (p === 'head' ? 'roundBody' : p === 'legs' ? 'feet' : p) : p)}
+                    {/* Each body plan names its parts: a round body's head is the whole ball, a mermaid's legs are a tail… */}
+                    {t(PART_NAMES[character.template]?.[p] ?? p)}
                   </label>
                 ))}
               </div>

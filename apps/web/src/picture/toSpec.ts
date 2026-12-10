@@ -1,6 +1,6 @@
 /** From the picture's analysis to a first character description, which she then checks and edits. */
 import type { BodyPlan, CharacterSpec, GarmentSpec, PaletteColor } from '@pontinho/engine';
-import { bodyWidthByColour, colours, faceEnd, flare, guessRoles, hairBelowNeck, measure, shapeClues, suggestProportions, type Img, type Mask, type Measures, type Role, type Swatch } from './analyze';
+import { bodyWidthByColour, colours, faceEnd, flare, guessRoles, hairBelowNeck, measure, shapeClues, solidPixels, suggestProportions, type Img, type Mask, type Measures, type Role, type Swatch } from './analyze';
 import { picturePalette } from './colorNames';
 
 /** What she keeps of a picture: the scaled-down image, her cut-out and her guide lines. */
@@ -94,15 +94,32 @@ export function analyse(img: Img, lab: Float32Array, mask: Mask, guides: SavedPi
 
 const half = (x: number) => Math.round(x * 2) / 2;
 
-/** The commonest colour (palette index) in a band of rows of the character, leaving some colours out. */
+const solidCache = new WeakMap<Uint8Array, Uint8Array>();
+
+/**
+ * The commonest colour (palette index) in a band of rows of the character, leaving some colours out. Like the doll's
+ * roles, it counts only solid pixels (inside a patch of their own colour) when the band has enough of them, so outlines
+ * around small parts (paws, a fin) don't win.
+ */
 function commonest(a: Analysis, from: number, to: number, skip: (number | undefined)[] = []): number | undefined {
-  const n = new Map<number, number>();
   const w = a.width;
-  for (let y = Math.max(0, Math.round(from)); y <= Math.round(to); y++)
-    for (let x = 0; x < w; x++) {
-      const i = a.index[y * w + x];
-      if (i !== undefined && i !== 255 && !skip.includes(i)) n.set(i, (n.get(i) ?? 0) + 1);
-    }
+  let solid = solidCache.get(a.index);
+  if (!solid) solidCache.set(a.index, (solid = solidPixels(a.index, w, a.index.length / w)));
+  const tally = (onlySolid: boolean) => {
+    const n = new Map<number, number>();
+    let total = 0;
+    for (let y = Math.max(0, Math.round(from)); y <= Math.round(to); y++)
+      for (let x = 0; x < w; x++) {
+        const p = y * w + x;
+        const i = a.index[p];
+        if (i === undefined || i === 255 || skip.includes(i) || (onlySolid && !solid![p])) continue;
+        n.set(i, (n.get(i) ?? 0) + 1);
+        total++;
+      }
+    return { n, total };
+  };
+  let { n, total } = tally(true);
+  if (total < 0.25 * tally(false).total) n = tally(false).n;
   let best: number | undefined, most = 0;
   for (const [i, c] of n) if (c > most) (most = c), (best = i);
   return best;
@@ -110,7 +127,10 @@ function commonest(a: Analysis, from: number, to: number, skip: (number | undefi
 
 /**
  * First draft of the character: the parts the picture shows, in its colours; everything else plain. The body plan
- * says how to read it: a round body's face is its top, its coat the lower half of the ball and its feet the bottom.
+ * says how to read it, in bands of the character's height (shares from the top):
+ * - round body: the face is its top, its coat the lower half of the ball and its feet the bottom;
+ * - four legs (often drawn from the side): the head on top, then the body, the legs and the paws;
+ * - centaur and mermaid: the doll's head and torso, then the horse's body or the tail, then hooves or the fin.
  */
 export function specFromAnalysis(a: Analysis, heightCm: number, name: { pt: string; en: string }, plan: BodyPlan = 'chibi_standing'): CharacterSpec {
   const id = (role: Role) => (a.roles[role] !== undefined ? a.palette[a.roles[role]!].id : undefined);
@@ -138,6 +158,51 @@ export function specFromAnalysis(a: Analysis, heightCm: number, name: { pt: stri
       details: [],
       notCrochet: [],
     };
+  }
+  if (plan !== 'chibi_standing') {
+    const { top: y0, bottom: y1 } = a.measures;
+    const H = y1 - y0 + 1;
+    const hairAt = a.roles.hair;
+    const band = (from: number, to: number, fallback: string, skip: (number | undefined)[] = []) => {
+      const i = commonest(a, y0 + from * H, y0 + to * H, skip);
+      return i !== undefined ? a.palette[i].id : fallback;
+    };
+    const base = (outfit: CharacterSpec['outfit'], hair: CharacterSpec['hair']): CharacterSpec => ({
+      id: `picture-${Date.now().toString(36)}`,
+      name,
+      template: plan,
+      proportions: a.measures.proportions,
+      headShape: a.measures.headShape,
+      outfit,
+      face: { eyes: 'safety', eyeColor: 'black' },
+      hair,
+      garments: [],
+      headwear: [],
+      accessories: [],
+      details: [],
+      notCrochet: [],
+    });
+    if (plan === 'four_legs') {
+      // An animal's head and body are its fur: the doll's skin and hair roles don't apply.
+      const head = band(0, 0.3, skin);
+      const body = band(0.5, 0.72, head);
+      const legs = band(0.8, 0.94, body);
+      const paws = band(0.95, 1, legs);
+      return base({ skin: head, hands: head, top: body, bottom: body, legs, shoes: paws, sleeves: 'none' }, undefined);
+    }
+    const hair = id('hair');
+    const hairSpec: CharacterSpec['hair'] = hair ? { color: hair, technique: 'cap', texture: 'smooth', lengthCm: Math.min(20, half(a.hairShare * heightCm)) } : undefined;
+    // The torso may be bare (skin) or dressed; the hair hanging over it is left out.
+    const torso = band(0.38, 0.48, skin, [hairAt]);
+    if (plan === 'half_horse') {
+      const horse = band(0.6, 0.75, torso, [hairAt]);
+      const legs = band(0.86, 0.95, horse);
+      const hooves = band(0.96, 1, legs);
+      return base({ skin, hands: skin, top: torso, bottom: horse, legs, shoes: hooves, sleeves: torso === skin ? 'none' : 'short' }, hairSpec);
+    }
+    const tail = band(0.6, 0.85, torso, [hairAt]);
+    const fin = band(0.92, 1, tail, [hairAt]);
+    return base({ skin, hands: skin, top: torso, bottom: tail, legs: tail, shoes: fin, sleeves: torso === skin ? 'none' : 'short' }, hairSpec);
   }
   const top = id('top') ?? 'white';
   const bottom = id('bottom') ?? top;

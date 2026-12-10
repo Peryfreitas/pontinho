@@ -1,7 +1,8 @@
 /**
  * Body plans (roadmap item 5). The round body with feet: one closed ball for head and body, short feet and little
  * arms sewn on. Every selection and fit gives valid recipes, the ball is as big as the height asks, its face sits a
- * little above the middle, and whatever the doll sews onto its body lands on the ball.
+ * little above the middle, and whatever the doll sews onto its body lands on the ball. Four legs: a head, a lying
+ * body and four legs. Centaur and mermaid: the doll's head, torso and arms on a horse body or a fish tail.
  */
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
@@ -122,5 +123,142 @@ describe('round body with feet', () => {
     const b = generate({ character: { ...FOOTBALL_PLAYER, template: 'chibi_standing' }, palette: PALETTE, selection: [{ kind: 'entire' }], fit: whole(25) });
     expect(b).toEqual(a);
     expect(a.recipes.map((r) => r.id)).toContain('body');
+  });
+});
+
+const plan = (template: CharacterSpec['template'], base: CharacterSpec = FOREST_GIRL, extra: Partial<CharacterSpec> = {}): CharacterSpec => ({ ...base, id: template, template, ...extra });
+const recipe = (out: ReturnType<typeof make>, id: string) => out.recipes.find((r) => r.id === id)!;
+const widest = (p: Piece) => Math.max(...p.rows.map((r) => r.count));
+const allExtras = (h: number) => EXTRA_PLACES.map((at, i) => ({ ...defaultExtra(EXTRA_KINDS[i % EXTRA_KINDS.length], h, `x${i}`, 'red'), at }));
+
+describe('four legs', () => {
+  it('makes a head, a lying body and four legs, sewn together; no arms or doll body', () => {
+    const out = make(plan('four_legs'), whole(20));
+    const ids = out.recipes.map((r) => r.id);
+    expect(ids).toEqual(expect.arrayContaining(['legs', 'body', 'head', 'assembly']));
+    expect(ids).not.toContain('arms');
+    const legs = recipe(out, 'legs');
+    expect(legs.pieces.every((p) => p.quantity === 4)).toBe(true);
+    expect(legs.pieces[0].finish.type).toBe('open');
+    const trunk = recipe(out, 'body').pieces[0];
+    expect(trunk.id).toBe('trunk');
+    expect(trunk.finish.type).toBe('close');
+    expect(recipe(out, 'head').pieces[0].finish.type).toBe('close');
+    // Front legs near the chest (the last rounds), back legs near the tail end; the head on the front end.
+    const front = legs.placements.find((p) => p.what.key === 'what_front_legs')!;
+    const back = legs.placements.find((p) => p.what.key === 'what_back_legs')!;
+    expect(front.onto).toBe('trunk');
+    expect(back.rows[1]).toBeLessThan(front.rows[0]);
+    expect(front.rows[1] / trunk.rows.length).toBeGreaterThan(0.6);
+    expect(back.rows[0] / trunk.rows.length).toBeLessThan(0.4);
+    const head = recipe(out, 'head').placements.find((p) => p.what.key === 'what_head')!;
+    expect(head.onto).toBe('trunk');
+    expect(head.rows[0]).toBeGreaterThanOrEqual(front.rows[0]);
+    expect(recipe(out, 'assembly').notes.map((n) => n.key)).toEqual(expect.arrayContaining(['asm_beast_legs', 'asm_beast_head']));
+    expect(toMarkdown(renderOutput(out, 'pt'))).toContain('Pata (faça 4)');
+  });
+
+  it('is sized by the height: a big head, a body longer than wide', () => {
+    const g = makeGauge();
+    for (const h of [10, 20, 35]) {
+      for (const headShape of ['round', 'wide_oval'] as const) {
+        const out = make(plan('four_legs', FOREST_GIRL, { headShape }), whole(h));
+        const trunk = recipe(out, 'body').pieces[0];
+        const across = (widest(trunk) * g.stitchCm) / Math.PI;
+        expect(Math.abs(across / (0.36 * h) - 1)).toBeLessThan(0.15);
+        // Pole to pole along the surface: the length minus the width, plus half the circumference.
+        const along = trunk.rows.length * g.rowCm;
+        const want = 1.45 * across - across + (Math.PI * across) / 2;
+        expect(Math.abs(along / want - 1)).toBeLessThan(0.2);
+        const head = recipe(out, 'head').pieces[0];
+        const headAcross = (widest(head) * g.stitchCm) / Math.PI;
+        expect(Math.abs(headAcross / (0.42 * h * (headShape === 'wide_oval' ? 1.15 : 1)) - 1)).toBeLessThan(0.15);
+      }
+    }
+  });
+
+  it('moves everything the doll sews on its body or holds onto the lying body or a front paw', () => {
+    const out = make(plan('four_legs', FOREST_GIRL, { extras: allExtras(20) }), whole(20));
+    const placements = out.recipes.filter((r) => r.kind !== 'assembly').flatMap((r) => r.placements);
+    expect(placements.some((p) => p.onto === 'body' || p.onto === 'top' || p.onto === 'arm')).toBe(false);
+    const tail = placements.find((p) => p.how?.key === 'how_x_tail_spot')!;
+    const chest = placements.find((p) => p.how?.key === 'how_x_chest')!;
+    expect(tail.onto).toBe('trunk');
+    expect(tail.rows[1]).toBeLessThan(chest.rows[0]);
+  });
+});
+
+describe('half horse (centaur)', () => {
+  it('puts the doll’s head, torso and arms on a horse body with four legs', () => {
+    const out = make(plan('half_horse', FOREST_GIRL, { extras: allExtras(20) }), whole(20));
+    const ids = out.recipes.map((r) => r.id);
+    expect(ids).toEqual(expect.arrayContaining(['legs', 'horse_body', 'arms', 'body', 'head', 'assembly']));
+    const torso = recipe(out, 'body').pieces[0];
+    expect(torso.start.type).toBe('magic_ring');
+    const horse = recipe(out, 'horse_body');
+    expect(widest(horse.pieces[0])).toBeGreaterThan(widest(torso));
+    expect(horse.pieces[0].rows.every((r) => r.color === FOREST_GIRL.outfit.bottom)).toBe(true);
+    expect(horse.placements.find((p) => p.what.key === 'what_torso')!.onto).toBe('trunk');
+    expect(recipe(out, 'legs').pieces.every((p) => p.quantity === 4)).toBe(true);
+    // A tail goes on the horse; wings and the rest stay on the doll's torso.
+    const placements = out.recipes.filter((r) => r.kind !== 'assembly').flatMap((r) => r.placements);
+    expect(placements.find((p) => p.how?.key === 'how_x_tail_spot')!.onto).toBe('trunk');
+    expect(placements.find((p) => p.how?.key === 'how_x_back')!.onto).toBe('body');
+    const notes = recipe(out, 'assembly').notes.map((n) => n.key);
+    expect(notes).toEqual(expect.arrayContaining(['asm_beast_legs', 'asm_centaur']));
+    // The doll's body is her torso here, in the recipe's title, its piece and the positions.
+    const pt = toMarkdown(renderOutput(out, 'pt'));
+    expect(pt).toContain('# Tronco');
+    expect(pt).toContain('Tronco da boneca — Corpo deitado');
+    expect(pt).not.toMatch(/— Corpo, carreiras/);
+    expect(notes).not.toContain('asm_legs_body');
+    expect(notes).not.toContain('asm_standing');
+  });
+});
+
+describe('half fish (mermaid)', () => {
+  it('puts the doll’s head, torso and arms on a tail that fits round the torso’s base, with a fin', () => {
+    for (const h of [10, 20, 35]) {
+      const out = make(plan('half_fish'), whole(h));
+      const ids = out.recipes.map((r) => r.id);
+      expect(ids).toEqual(expect.arrayContaining(['tail', 'arms', 'body', 'head', 'assembly']));
+      expect(ids).not.toContain('legs');
+      const tail = recipe(out, 'tail');
+      const tube = tail.pieces.find((p) => p.id === 'fish_tail')!;
+      const torso = recipe(out, 'body').pieces[0];
+      const base = out.dims.body.start;
+      expect(torso.rows.some((r) => r.count === base)).toBe(true);
+      expect(tube.rows[tube.rows.length - 1].count).toBe(base);
+      expect(tail.pieces.find((p) => p.id === 'fin')!.quantity).toBe(2);
+      expect(tail.placements.find((p) => p.what.key === 'what_fish_tail')!.onto).toBe('body');
+      expect(recipe(out, 'assembly').notes.map((n) => n.key)).toContain('asm_fish_tail');
+      expect(toMarkdown(renderOutput(out, 'en'))).toContain('Tail — Torso, rounds 1–');
+    }
+  });
+});
+
+describe('every body plan', () => {
+  it('gives valid recipes for any part she picks, any fit, head shape, proportions and extra part', () => {
+    const kinds: PartRequest['kind'][] = ['entire', 'head', 'hair', 'body', 'arms', 'legs', 'headwear', 'accessory', 'detail', 'extra'];
+    fc.assert(
+      fc.property(
+        fc.constantFrom('round_feet' as const, 'four_legs' as const, 'half_horse' as const, 'half_fish' as const),
+        fc.constantFrom(FOOTBALL_PLAYER, FOREST_GIRL),
+        fc.subarray(kinds, { minLength: 1 }),
+        fc.oneof(
+          fc.record({ mode: fc.constant('whole_character' as const), heightCm: fc.integer({ min: 6, max: 40 }) }),
+          fc.record({ mode: fc.constant('standalone' as const), heightCm: fc.integer({ min: 6, max: 40 }) }),
+          fc.constant({ mode: 'my_base' as const, base: SAMPLE_BASE }),
+        ),
+        fc.constantFrom('round' as const, 'wide_oval' as const),
+        fc.constantFrom('chibi' as const, 'classic' as const),
+        fc.boolean(),
+        (template, base, sel, f, headShape, proportions, baby) => {
+          const ch = plan(template, base, { headShape, proportions, extras: allExtras(20) });
+          check({ character: ch, palette: PALETTE, selection: sel.map((kind) => ({ kind }) as PartRequest), fit: f as Fit, options: { forBaby: baby } });
+        },
+      ),
+      { numRuns: 200, seed: 20261211 },
+    );
   });
 });

@@ -28,6 +28,8 @@ const num = (lang: Lang, x: number) => (Number.isInteger(x) ? String(x) : lang =
 export class Renderer {
   /** Her single crochet: named in the abbreviations when known. */
   stitch?: StitchStyle;
+  /** Pieces the body plan calls by another name (see Output.pieceNames). */
+  pieceNames?: Record<string, Msg>;
 
   constructor(readonly lang: Lang, readonly palette: PaletteColor[]) {}
 
@@ -216,7 +218,7 @@ export class Renderer {
     const ab = this.abbreviations(r);
     if (ab.length) blocks.push({ t: 'list', title: this.t({ key: 'sec_abbrev' }), items: ab });
     for (const p of r.pieces) blocks.push(...this.piece(p));
-    const pieceName = (id: string) => this.t({ key: id === 'leg' ? 'piece_leg' : id === 'arm' ? 'piece_arm' : `piece_${id}` });
+    const pieceName = (id: string) => this.t(this.pieceNames?.[id] ?? { key: id === 'leg' ? 'piece_leg' : id === 'arm' ? 'piece_arm' : `piece_${id}` });
     const stepsOnly = r.kind === 'assembly' || r.kind === 'colour_plan';
     if (r.notes.length) blocks.push({ t: 'list', title: stepsOnly ? undefined : this.t({ key: 'sec_notes' }), items: r.notes.map((n) => this.t(n)) });
     if (r.placements.length) blocks.push({ t: 'list', title: this.t({ key: 'sec_placements' }), items: this.placement(r, pieceName) });
@@ -244,6 +246,7 @@ export class Renderer {
 export function renderOutput(out: Output, lang: Lang): RenderedRecipe[] {
   const r = new Renderer(lang, out.palette);
   r.stitch = out.dims.gauge.stitch;
+  r.pieceNames = out.pieceNames;
   const showCover = out.recipes.length > 1;
   return [...(showCover ? [r.cover(out.cover, out)] : []), ...out.recipes.map((x) => r.recipe(x))];
 }

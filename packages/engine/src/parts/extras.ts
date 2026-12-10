@@ -59,7 +59,7 @@ const START: Record<ExtraKind, Start> = {
 const r1 = (x: number) => Math.round(x * 10) / 10;
 
 /** What a shape generator returns: the piece, its notes and materials, and how it connects (when not by placement). */
-interface Made {
+export interface Made {
   pieces: Piece[];
   notes: Msg[];
   extras: Msg[];
@@ -442,17 +442,22 @@ function placement(c: Ctx, xs: ExtraSpec, what: Msg): { placements: Placement[];
   };
 }
 
+/** The pieces of a part, made with its kind's shape (also used by body plans for their own tapered or flat pieces). */
+export function shapePieces(c: Ctx, xs: ExtraSpec, name: Msg): Made {
+  const shape = EXTRA_SHAPE[xs.kind] ?? 'tube';
+  const gauge = xs.kind === 'cape' ? c.garmentGauge : c.dims.gauge;
+  return shape === 'flat' ? flatPiece(c, xs, name, gauge)
+    : shape === 'cord' ? cordPiece(c, xs, name)
+    : shape === 'disc' ? discPiece(c, xs, name)
+    : tubePiece(c, xs, name);
+}
+
 export function extraRecipe(c: Ctx, raw: ExtraSpec): RecipeDraft {
   const xs: ExtraSpec = { ...raw, count: clamp(Math.round(raw.count || 1), 1, 12) };
   const custom = xs.name?.trim();
   const name = custom ? m('x_named', { name: custom }) : m(`x_${xs.kind}`);
-  const shape = EXTRA_SHAPE[xs.kind] ?? 'tube';
   const gauge = xs.kind === 'cape' ? c.garmentGauge : c.dims.gauge;
-  const made: Made =
-    shape === 'flat' ? flatPiece(c, xs, name, gauge)
-    : shape === 'cord' ? cordPiece(c, xs, name)
-    : shape === 'disc' ? discPiece(c, xs, name)
-    : tubePiece(c, xs, name);
+  const made = shapePieces(c, xs, name);
   const what = xs.count > 1 ? m('x_what_n', { what: name, n: xs.count }) : name;
   const placed = xs.kind === 'beret' ? { placements: [], connects: [] as Msg[] } : placement(c, xs, what);
   const connects = made.connects ?? placed.connects;

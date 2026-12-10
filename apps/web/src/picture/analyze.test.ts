@@ -290,3 +290,64 @@ describe('reading traps found by the picture scorecard', () => {
     expect(codes(place(chibi(), 700, 1000, [[250, 350]]))).toContain('small');
   });
 });
+
+describe('reading a picture for the other body plans', () => {
+  const near = (a: ReturnType<typeof analyse>, id: string, c: RGB) => {
+    const hex = a!.palette.find((x) => x.id === id)?.hex;
+    expect(hex, id).toBeDefined();
+    const [L, A, B] = rgbToLab(c[0], c[1], c[2]);
+    const [L2, A2, B2] = rgbToLab(...(hex!.match(/\w\w/g)!.map((x) => parseInt(x, 16)) as [number, number, number]));
+    expect(Math.hypot(L - L2, A - A2, B - B2)).toBeLessThan(6);
+  };
+  const draw = (w: number, h: number, paint: (x: number, y: number) => RGB | null): Img => {
+    const data = new Uint8ClampedArray(w * h * 4);
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) data.set([...(paint(x, y) ?? C.bg), 255], (y * w + x) * 4);
+    return { width: w, height: h, data };
+  };
+
+  it('reads a four-legged animal from the side: head, body, legs and paws', () => {
+    const K = { head: [230, 140, 40], body: [120, 70, 40], legs: [210, 180, 130], paws: [70, 70, 75] } as const;
+    const img = draw(300, 210, (x, y) => {
+      if (((x - 80) / 45) ** 2 + ((y - 52) / 42) ** 2 <= 1) return K.head;
+      if (((x - 170) / 100) ** 2 + ((y - 112) / 38) ** 2 <= 1) return K.body;
+      const leg = [95, 125, 200, 230].some((x0) => x >= x0 && x < x0 + 20);
+      if (leg && y >= 140 && y < 186) return K.legs;
+      if (leg && y >= 186 && y < 198) return K.paws;
+      return null;
+    });
+    const lab = toLab(img);
+    const a = analyse(img, lab, autoMask(img, lab).mask, {})!;
+    const ch = specFromAnalysis(a, 20, { pt: 'T', en: 'T' }, 'four_legs');
+    expect(ch.template).toBe('four_legs');
+    near(a, ch.outfit.skin, K.head);
+    near(a, ch.outfit.top, K.body);
+    near(a, ch.outfit.legs, K.legs);
+    near(a, ch.outfit.shoes, K.paws);
+    expect(ch.hair).toBeUndefined();
+    expect(ch.garments).toEqual([]);
+  });
+
+  it('reads a mermaid: the doll’s head and torso, then the tail and the fin', () => {
+    const K = { tail: [40, 160, 150], fin: [230, 120, 170] } as const;
+    const doll = chibi();
+    const img = draw(200, 300, (x, y) => {
+      if (y < 200) {
+        const i = (y * 200 + x) * 4;
+        const c: RGB = [doll.data[i], doll.data[i + 1], doll.data[i + 2]];
+        return c[0] === C.bg[0] && c[1] === C.bg[1] && c[2] === C.bg[2] ? null : c;
+      }
+      if (y < 276 && Math.abs(x - 100) < 30 - (y - 200) * 0.25) return K.tail;
+      if (y >= 276 && y < 296 && Math.abs(x - 100) < 12 + (y - 276) * 1.5) return K.fin;
+      return null;
+    });
+    const lab = toLab(img);
+    const a = analyse(img, lab, autoMask(img, lab).mask, {})!;
+    const ch = specFromAnalysis(a, 25, { pt: 'T', en: 'T' }, 'half_fish');
+    near(a, ch.outfit.skin, C.skin);
+    near(a, ch.outfit.top, C.top);
+    near(a, ch.outfit.bottom, K.tail);
+    near(a, ch.outfit.shoes, K.fin);
+    near(a, ch.hair!.color, C.hair);
+  });
+});

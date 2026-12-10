@@ -13,6 +13,7 @@ export const MESSAGES: Record<string, Entry> = {
   recipe_hair: e(() => 'Cabelo', () => 'Hair'),
   recipe_hair_beard: e(() => 'Cabelo e barba', () => 'Hair and beard'),
   recipe_body: e(() => 'Corpo', () => 'Body'),
+  recipe_torso: e(() => 'Tronco', () => 'Torso'),
   recipe_legs: e(() => 'Pernas', () => 'Legs'),
   recipe_arms: e(() => 'Braços', () => 'Arms'),
   recipe_colour_plan: e(() => 'Plano de cores para a sua base', () => 'Colour plan for your base'),
@@ -41,6 +42,8 @@ export const MESSAGES: Record<string, Entry> = {
   piece_moustache: e(() => 'Bigode', () => 'Moustache'),
   piece_body: e(() => 'Corpo', () => 'Body'),
   piece_leg: e(() => 'Perna', () => 'Leg'),
+  piece_paw: e(() => 'Pata', () => 'Leg'),
+  piece_torso: e(() => 'Tronco', () => 'Torso'),
   piece_boot_cuff: e(() => 'Barra da bota', () => 'Boot cuff'),
   piece_arm: e(() => 'Braço', () => 'Arm'),
   piece_skirt: e(() => 'Saia', () => 'Skirt'),
@@ -236,6 +239,39 @@ export const MESSAGES: Record<string, Entry> = {
   connect_feet: e(() => 'Costurados embaixo da bola.', () => 'Sewn under the ball.'),
   how_round_arms: e(() => 'um de cada lado da bola, logo abaixo do rosto', () => 'one on each side of the ball, just below the face'),
   connect_round_arms: e(() => 'Costurados dos lados da bola.', () => 'Sewn onto the sides of the ball.'),
+
+  // ── Four legs, and the horse half of a centaur ─────────────────────────────────────────────
+  recipe_trunk: e(() => 'Corpo (de quatro patas)', () => 'Body (four-legged)'),
+  recipe_horse_body: e(() => 'Corpo de cavalo', () => 'Horse body'),
+  piece_trunk: e(() => 'Corpo deitado', () => 'Lying body'),
+  trunk_start: e(
+    () => 'Comece pela ponta de trás (onde vai o rabo) e trabalhe em direção ao peito. O início da carreira (marcador) fica embaixo, na barriga.',
+    () => 'Start at the back end (where the tail goes) and work towards the chest. The start of the round (marker) stays underneath, on the belly.',
+  ),
+  connect_trunk: e(() => 'Fecha sozinho; a cabeça e as quatro patas são costuradas nele depois.', () => 'Closes by itself; the head and the four legs are sewn onto it afterwards.'),
+  connect_horse_body: e(() => 'Fecha sozinho; o tronco da boneca e as quatro patas são costurados nele depois.', () => 'Closes by itself; the doll’s torso and the four legs are sewn onto it afterwards.'),
+  recipe_beast_legs: e(() => 'Patas (4)', () => 'Legs (4)'),
+  connect_beast_legs: e(() => 'Abertas em cima: encha e costure embaixo do corpo.', () => 'Open at the top: stuff them and sew them under the body.'),
+  what_front_legs: e(() => 'Patas da frente', () => 'Front legs'),
+  what_back_legs: e(() => 'Patas de trás', () => 'Back legs'),
+  how_beast_legs: e((p) => `embaixo, na barriga, uma ao lado da outra, com uns ${p.gap} pontos entre elas`, (p) => `underneath, on the belly, side by side, about ${p.gap} stitches apart`),
+  what_head: e(() => 'Cabeça', () => 'Head'),
+  how_beast_head: e(() => 'na ponta da frente, em cima, um pouco inclinada para cima', () => 'on the front end, on top, tilted slightly up'),
+  what_torso: e(() => 'Tronco da boneca', () => 'Doll’s torso'),
+  how_centaur_torso: e(() => 'em cima, perto do peito, com a base fechada do tronco apoiada no corpo', () => 'on top, near the chest end, with the torso’s closed base resting on it'),
+
+  // ── Half fish: a mermaid's tail ────────────────────────────────────────────────────────────
+  recipe_fish_tail: e(() => 'Cauda de sereia', () => 'Mermaid tail'),
+  piece_fish_tail: e(() => 'Cauda', () => 'Tail'),
+  piece_fin: e(() => 'Barbatana', () => 'Fin'),
+  what_fish_tail: e(() => 'Cauda', () => 'Tail'),
+  how_fish_tail: e(() => 'a boca aberta da cauda em volta da base fechada do tronco', () => 'the tail’s open end round the closed base of the torso'),
+  what_fin: e(() => 'Barbatana', () => 'Fin'),
+  how_fin: e(() => 'na ponta da cauda, com as duas camadas já costuradas juntas', () => 'at the tip of the tail, its two layers already sewn together'),
+  connect_fish_tail: e(
+    () => 'A cauda fica aberta em cima: encha e costure na base do tronco. A barbatana vai na ponta da cauda.',
+    () => 'The tail stays open at the top: stuff it and sew it to the torso’s base. The fin goes on the tip of the tail.',
+  ),
 
   // ── Hair and beard ─────────────────────────────────────────────────────────────────────────
   ridged_texture: e(
@@ -455,6 +491,8 @@ export const MESSAGES: Record<string, Entry> = {
   x_size_flat: e((p) => `Tamanho: ~${p.l} cm de altura e ~${p.w} cm de largura.`, (p) => `Size: ~${p.l} cm tall and ~${p.w} cm wide.`),
   x_size_cord: e((p) => `Comprimento: ~${p.l} cm.`, (p) => `Length: ~${p.l} cm.`),
   x_size_disc: e((p) => `Diâmetro: ~${p.d} cm.`, (p) => `Diameter: ~${p.d} cm.`),
+  size_fish_tail: e((p) => `Cauda: ~${p.l} cm de comprimento, ~${p.w} cm de largura na boca.`, (p) => `Tail: ~${p.l} cm long, ~${p.w} cm across at the open end.`),
+  size_fin: e((p) => `Barbatana: ~${p.l} cm de altura e ~${p.w} cm de largura.`, (p) => `Fin: ~${p.l} cm tall and ~${p.w} cm wide.`),
   x_curve_how: e(
     () => 'Para curvar a peça, os aumentos ficam na primeira metade da volta (o lado de fora da curva) e a diminuição na segunda metade (o lado de dentro). Mantenha o marcador sempre do mesmo lado.',
     () => 'To bend the piece, the increases sit on the first half of the round (the outside of the curve) and the decrease on the second half (the inside). Keep the marker on the same side throughout.',
@@ -587,6 +625,13 @@ export const MESSAGES: Record<string, Entry> = {
     () => 'Sew the feet under the ball, side by side and a little to the front. Before finishing the seam, check that it stands without tipping over; move the feet if needed.',
   ),
   asm_round_arms: e(() => 'Costure os braços dos lados da bola, logo abaixo do rosto.', () => 'Sew the arms onto the sides of the ball, just below the face.'),
+  asm_beast_legs: e(
+    () => 'Prenda as quatro patas com alfinetes embaixo do corpo, as da frente perto do peito e as de trás perto do rabo. Confira se fica em pé reto, então costure.',
+    () => 'Pin the four legs under the body, the front pair near the chest and the back pair near the tail end. Check it stands level, then sew.',
+  ),
+  asm_beast_head: e(() => 'Costure a cabeça na ponta da frente do corpo, em cima, um pouco inclinada para cima.', () => 'Sew the head onto the front end of the body, on top, tilted slightly up.'),
+  asm_centaur: e(() => 'Costure a base do tronco da boneca em cima do corpo de cavalo, perto do peito.', () => 'Sew the base of the doll’s torso on top of the horse body, near the chest end.'),
+  asm_fish_tail: e(() => 'Encha a cauda e costure a boca dela em volta da base do tronco. Costure a barbatana na ponta da cauda.', () => 'Stuff the tail and sew its open end round the base of the torso. Sew the fin onto the tip of the tail.'),
   asm_hair: e(() => 'Coloque o cabelo depois do rosto pronto.', () => 'Add the hair once the face is finished.'),
   asm_items: e(() => 'Depois, roupas, acessórios e detalhes, nas posições abaixo.', () => 'Then the clothes, accessories and details, at the positions below.'),
   asm_extras: e(

@@ -127,6 +127,75 @@ export function dimsForRound(heightCm: number, gauge: Gauge, shape: 'round' | 'w
   };
 }
 
+/** A closed oval body lying along its length: increases at the back end, plain rounds, decreases at the chest. */
+function trunkFor(acrossCm: number, lengthCm: number, g: Gauge): NonNullable<Dims['trunk']> {
+  const max = Math.max(24, round6((Math.PI * acrossCm) / g.stitchCm));
+  // Pole-to-pole along the surface: the two rounded ends plus the straight middle.
+  const arc = Math.max(0, lengthCm - acrossCm) + (Math.PI * acrossCm) / 2;
+  const incRows = max / 6;
+  const decRows = decreaseTo(max, 6).length;
+  const plainRows = Math.max(2, Math.round(arc / g.rowCm) - incRows - decRows);
+  return { max, incRows, plainRows, rows: incRows + plainRows + decRows };
+}
+
+/** Legs that stand: a paw a little wider than the leg (flat sole), then the leg, open at the top to be sewn on. */
+function standingLegs(acrossCm: number, visibleCm: number, tuckCm: number, g: Gauge): Dims['leg'] {
+  const sts = Math.max(6, roundEven((Math.PI * acrossCm) / g.stitchCm));
+  const foot = round6(Math.max(sts * 1.35, sts + 6));
+  const footRows = Math.max(2, Math.round(0.6 / g.rowCm));
+  const footHeightCm = g.rowCm * (footRows + 3);
+  const rows = Math.max(3, Math.round((visibleCm + tuckCm - footHeightCm) / g.rowCm));
+  return { sts, rows, foot, footRows, bridge: 0, join: 'sewn', standing: false };
+}
+
+/** A four-legged animal, chibi style: a big head on a lying body, four short legs. Heights are to the top of the head. */
+export const FOUR_LEGS = { headShare: 0.42, wideOvalAspect: 1.15, eyeLineFromTop: 0.55, trunkShare: 0.36, trunkLength: 1.45, legShare: 0.24, legToTrunk: 0.4 };
+
+export function dimsForFourLegs(heightCm: number, gauge: Gauge, shape: 'round' | 'wide_oval'): Dims {
+  const P = FOUR_LEGS;
+  const g = gauge;
+  const doll = dimsFromTemplate(heightCm, g, shape);
+  const hHead = P.headShare * heightCm;
+  const wHead = shape === 'wide_oval' ? P.wideOvalAspect * hHead : hHead;
+  const max = Math.max(24, round6((Math.PI * wHead) / g.stitchCm));
+  const hr = headRows(max, 6, Math.round(halfPerimeter(wHead / 2, hHead / 2) / g.rowCm));
+  const e = clamp(Math.round(hr.rows * P.eyeLineFromTop), hr.incRows + 1, hr.incRows + hr.plainRows - 1);
+  const across = P.trunkShare * heightCm;
+  return {
+    source: 'template',
+    heightCm,
+    gauge: g,
+    head: {
+      shape, max, incRows: hr.incRows, plainRows: hr.plainRows, neck: 0, rows: hr.rows,
+      eyeRows: [e, e + 1], eyeGap: Math.max(4, Math.round(max * STANDING_CHIBI.eyeGapShare)), eyeMm: eyeSizeFor(max, 0),
+    },
+    body: doll.body,
+    arm: { ...doll.arm, attach: 'sewn' },
+    leg: standingLegs(P.legToTrunk * across, P.legShare * heightCm, 0.12 * across, g),
+    trunk: trunkFor(across, P.trunkLength * across, g),
+  };
+}
+
+/** Half and half: the doll's head, torso and arms (sized as her doll of this height) on a horse's body or a fish tail. */
+export const HALF = { horseShare: 0.32, horseLength: 1.6, horseLegShare: 0.18, horseLegToTrunk: 0.36, tailShare: 0.42, tailTip: 0.3, finLength: 0.12, finWidth: 0.3 };
+
+export function dimsForHalf(upper: Dims, lower: 'horse' | 'fish'): Dims {
+  const P = HALF;
+  const g = upper.gauge;
+  const H = upper.heightCm;
+  if (lower === 'horse') {
+    const across = P.horseShare * H;
+    return { ...upper, leg: standingLegs(P.horseLegToTrunk * across, P.horseLegShare * H, 0.12 * across, g), trunk: trunkFor(across, P.horseLength * across, g) };
+  }
+  // The tail's open end fits round the torso's closed base.
+  const baseCm = (upper.body.start * g.stitchCm) / Math.PI;
+  return {
+    ...upper,
+    leg: { ...upper.leg, join: 'sewn', standing: false },
+    tail: { lengthCm: P.tailShare * H, baseCm, tipCm: P.tailTip * baseCm, finLengthCm: P.finLength * H, finWidthCm: P.finWidth * H },
+  };
+}
+
 function ratioEyes(cal: Calibration, max: number, incRows: number, plainRows: number, rows: number) {
   const e = clamp(Math.round(rows * cal.eyeLineFromTop), incRows + 1, incRows + plainRows - 1);
   return { eyeRows: [e, e + 1] as [number, number], eyeGap: Math.max(4, Math.round(max * cal.eyeGapShare)), eyeMm: eyeSizeFromCurve(max, cal.eyeA, cal.eyeB) };
