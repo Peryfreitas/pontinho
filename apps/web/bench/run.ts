@@ -230,6 +230,34 @@ function pieceAt(part: Uint8Array, w: number, h: number, seed: number): Uint8Arr
   return out;
 }
 
+/** Where a finger taps a scene's part (its innermost point), and the answer: the one shape tapped, and its inside. */
+async function tapAnswer(sc: Scene, label: Int16Array, w: number, h: number, i: number) {
+    const truthAll = new Uint8Array(w * h);
+    for (let p = 0; p < w * h; p++) truthAll[p] = label[p] === i ? 1 : 0;
+    const at = innermost(truthAll, w, h);
+    // The answer is the one shape tapped (one horn of a pair, even when the two overlap), where it shows. Parts drawn
+    // as a chain of many small shapes (a whip, a tube) are one piece.
+    let truth = pieceAt(truthAll, w, h, at);
+    const els = sc.parts[i].shapes.match(/<[^>]+\/>/g) ?? [];
+    const alone = (shapes: string) => alphaMask(sceneSvg({ ...sc, parts: sc.parts.map((p, k) => (k === i ? { ...p, shapes } : p)) }, i), w, h);
+    const few = els.length <= 4 ? els : [];
+    for (let j = few.length - 1; j >= 0; j--) {
+      const one = await alone(few[j]);
+      if (!one[at]) continue;
+      // The shapes drawn after it of the same part cover it.
+      const above = j < few.length - 1 ? await alone(few.slice(j + 1).join('')) : null;
+      truth = truth.map((v, p) => (v && one[p] && !above?.[p] ? 1 : 0));
+      break;
+    }
+    // Its outline belongs to it in the answer key, but a fill stops at the outline (about 2 px here): the inside is
+    // what must be found.
+    let core = erode(truth, w, h, 2);
+    let coreN = 0, truthN = 0;
+    for (let p = 0; p < w * h; p++) (coreN += core[p]), (truthN += truth[p]);
+    if (coreN < 0.15 * truthN) (core = erode(truth, w, h, 1)), (coreN = core.reduce((s, v) => s + v, 0));
+    return { at, truth, core, coreN };
+}
+
 async function runScene(sc: Scene) {
   const file = await renderFile(sc);
   const { img } = await loadPicture(file);
@@ -300,29 +328,7 @@ async function runScene(sc: Scene) {
   for (const t of TAPS[sc.id] ?? []) taps.push(...(await (async () => {
     const i = sc.parts.findIndex((p) => p.name === t.part);
     if (i < 0 || !a) return [];
-    const truthAll = new Uint8Array(w * h);
-    for (let p = 0; p < w * h; p++) truthAll[p] = label[p] === i ? 1 : 0;
-    const at = innermost(truthAll, w, h);
-    // The answer is the one shape tapped (one horn of a pair, even when the two overlap), where it shows. Parts drawn
-    // as a chain of many small shapes (a whip, a tube) are one piece.
-    let truth = pieceAt(truthAll, w, h, at);
-    const els = sc.parts[i].shapes.match(/<[^>]+\/>/g) ?? [];
-    const alone = (shapes: string) => alphaMask(sceneSvg({ ...sc, parts: sc.parts.map((p, k) => (k === i ? { ...p, shapes } : p)) }, i), w, h);
-    const few = els.length <= 4 ? els : [];
-    for (let j = few.length - 1; j >= 0; j--) {
-      const one = await alone(few[j]);
-      if (!one[at]) continue;
-      // The shapes drawn after it of the same part cover it.
-      const above = j < few.length - 1 ? await alone(few.slice(j + 1).join('')) : null;
-      truth = truth.map((v, p) => (v && one[p] && !above?.[p] ? 1 : 0));
-      break;
-    }
-    // Its outline belongs to it in the answer key, but a fill stops at the outline (about 2 px here): the inside is
-    // what must be found.
-    let core = erode(truth, w, h, 2);
-    let coreN = 0, truthN = 0;
-    for (let p = 0; p < w * h; p++) (coreN += core[p]), (truthN += truth[p]);
-    if (coreN < 0.15 * truthN) (core = erode(truth, w, h, 1)), (coreN = core.reduce((s, v) => s + v, 0));
+    const { at, truth, core, coreN } = await tapAnswer(sc, label, w, h, i);
     const tr = tracePart(img, mask, at % w, (at / w) | 0, 1, px);
     let recall = 0, precision = 0;
     if (tr) {
@@ -501,6 +507,34 @@ else if (q.has('run')) main();
   load: async (id: string) => loadPicture(await renderFile(SCENES.find((s) => s.id === id)!)),
   /** The scene as the file a user would send (for trying the app's upload). */
   file: (id: string) => renderFile(SCENES.find((s) => s.id === id)!),
+  /** The scene's true outline at the analysis size (for trying other cut-outs). */
+  truth: async (id: string) => {
+    const sc = SCENES.find((s) => s.id === id)!;
+    const { img } = await loadPicture(await renderFile(sc));
+    const gt = new Uint8Array(img.width * img.height);
+    for (let i = 0; i < sc.parts.length; i++) {
+      const m = await alphaMask(sceneSvg(sc, i), img.width, img.height);
+      for (let p = 0; p < gt.length; p++) if (m[p]) gt[p] = 1;
+    }
+    return { img, gt };
+  },
+  /** The scene's test taps: the picture, the auto cut-out, and each tap's point and answer (for trying other tracers). */
+  taps: async (id: string) => {
+    const sc = SCENES.find((s) => s.id === id)!;
+    const { img } = await loadPicture(await renderFile(sc));
+    const { width: w, height: h } = img;
+    const label = new Int16Array(w * h).fill(-1);
+    for (let i = 0; i < sc.parts.length; i++) {
+      const m = await alphaMask(sceneSvg(sc, i), w, h);
+      for (let p = 0; p < w * h; p++) if (m[p]) label[p] = i;
+    }
+    const out = [];
+    for (const t of TAPS[sc.id] ?? []) {
+      const i = sc.parts.findIndex((p) => p.name === t.part);
+      if (i >= 0) out.push({ part: t.part, ...(await tapAnswer(sc, label, w, h, i)) });
+    }
+    return { img, taps: out };
+  },
   /** The frame cut-out the scorecard uses: the true outline's box, padded by 4 %. */
   frame: async (id: string) => {
     const sc = SCENES.find((s) => s.id === id)!;

@@ -3,11 +3,17 @@
  * 3. colours and parts (suggested from the picture, every field editable). Also edits a character without a picture.
  */
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
+import type { UIKey } from '../i18n';
+import type { KindScores } from '../helpers/catalog';
+import { embed, kindOf, matte, tapAt } from '../helpers/client';
+import { HelperButton } from '../helpers/HelpersPanel';
+import { growInto, joinCut, pickGuess } from '../helpers/use';
+import { useHelpers } from '../helpers/useHelpers';
 import { PALETTE, type CharacterSpec, type Lang, type PaletteColor } from '@pontinho/engine';
 import { autoMask, decodeMask, encodeMask, frameMask, measure, paintRegion, toLab, type CutMethod, type Img, type Mask, type Rect } from '../picture/analyze';
 import { paletteColourFor } from '../picture/colorNames';
 import { loadPicture } from '../picture/load';
-import { measurePart, partPixels, tracePart } from '../picture/parts';
+import { measurePart, partPixels, tracedFrom, tracePart, type Traced } from '../picture/parts';
 import { analyse, specFromAnalysis, type PictureWarning, type SavedPicture } from '../picture/toSpec';
 import { CharacterForm, PipetteContext, TracerContext, type T } from './CharacterForm';
 
@@ -61,6 +67,14 @@ export function PictureEditor({ lang, t, itemLabel, heightCm, file, initial, onC
   const [shown, setShown] = useState<Uint8Array | null>(null);
   // The draft follows the picture's analysis until she edits the colours and parts.
   const [follow, setFollow] = useState(!!file);
+  // The on-device helpers (optional): a cut-out, tracing by shape, and "What is it?".
+  const helpers = useHelpers();
+  const [cutBusy, setCutBusy] = useState(false);
+  const [cutNote, setCutNote] = useState<UIKey | null>(null);
+  const [kind, setKind] = useState<{ pic: Pic; scores: KindScores } | null>(null);
+  const kindTried = useRef<Pic | null>(null);
+  const embedded = useRef<{ pic: Pic | null; ready: Promise<void> | null }>({ pic: null, ready: null });
+  const [traceBusy, setTraceBusy] = useState(false);
   const canvas = useRef<HTMLCanvasElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
@@ -178,6 +192,73 @@ export function PictureEditor({ lang, t, itemLabel, heightCm, file, initial, onC
     setMask(next);
     setFollow(true);
   };
+  /** The tracing helper's embedding of this picture: computed once, when she first taps a part to measure. */
+  const prepareTrace = () => {
+    if (!pic || helpers.state.trace !== 'ready') return null;
+    if (embedded.current.pic !== pic) {
+      setTraceBusy(true);
+      embedded.current = { pic, ready: embed(pic.img).finally(() => setTraceBusy(false)) };
+    }
+    return embedded.current.ready;
+  };
+  useEffect(() => {
+    if (tracing) prepareTrace()?.catch(() => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tracing, pic, helpers.state.trace]);
+
+  // "What is it?": looks at the picture once, on the colours and parts step.
+  useEffect(() => {
+    if (step !== 2 || !pic || helpers.state.kind !== 'ready' || kindTried.current === pic) return;
+    kindTried.current = pic;
+    kindOf(pic.img)
+      .then((scores) => setKind({ pic, scores }))
+      .catch(() => setKind({ pic, scores: [] }));
+  }, [step, pic, helpers.state.kind]);
+  const planHint = helpers.state.kind !== 'ready' || !pic ? null : kind?.pic === pic ? (kind.scores[0] ?? null) : 'busy';
+
+  const cutWithHelper = async () => {
+    if (!pic || !mask) return;
+    setCutBusy(true);
+    setCutNote(null);
+    try {
+      cutWith(joinCut(await matte(pic.img), mask));
+      setCutNote('cutHelperDone');
+    } catch {
+      setCutNote('cutHelperFailed');
+    }
+    setCutBusy(false);
+  };
+
+  /** Measures the extra part she tapped, and fills in its card: by the tracing helper's shape when it is here. */
+  const measureTap = async (id: string, x: number, y: number) => {
+    if (!pic || !mask || !analysis || !px || !draft) return;
+    const x0 = draft.character.extras?.find((q) => q.id === id);
+    if (!x0) return setTracing(null);
+    let found: Traced | null = tracePart(pic.img, mask, x, y, 1, px);
+    const ready = prepareTrace();
+    if (ready) {
+      try {
+        await ready;
+        const region = growInto(found?.region ?? null, pickGuess(await tapAt(x, y), mask), px.c);
+        found = (region && tracedFrom(region, px)) ?? found;
+      } catch {
+        /* the colour tracing stands */
+      }
+    }
+    if (!found) return setMiss(true);
+    const r = measurePart(x0.kind, pic.img, mask, found, analysis.measures, heightCm, { at: x0.at, count: x0.count }, 1, px);
+    setDraft((d) => {
+      if (!d) return d;
+      const c = paletteColourFor(r.hex, d.palette);
+      const extras = (d.character.extras ?? []).map((q) => (q.id === id ? { ...q, ...r.patch, color: c.id } : q));
+      return { palette: c.palette, character: { ...d.character, extras } };
+    });
+    setFollow(false);
+    setShown(found.region);
+    setMiss(false);
+    setTracing(null);
+  };
+
   const tap = (e: PointerEvent<HTMLCanvasElement>) => {
     if (!pic || !mask) return;
     const { x, y } = at(e);
@@ -192,22 +273,7 @@ export function PictureEditor({ lang, t, itemLabel, heightCm, file, initial, onC
       const toNeck = Math.abs(y - measures.neck), toLegs = measures.legs === null ? Infinity : Math.abs(y - measures.legs);
       setGuides((g) => (toNeck <= toLegs ? { ...g, neck: Math.round(y) } : { ...g, legs: Math.round(y) }));
     } else if (tracing && analysis && px && draft) {
-      // Measure the extra part she tapped, and fill in its card.
-      const x0 = draft.character.extras?.find((x) => x.id === tracing);
-      if (!x0) return setTracing(null);
-      const found = tracePart(pic.img, mask, x, y, 1, px);
-      if (!found) return setMiss(true);
-      const r = measurePart(x0.kind, pic.img, mask, found, analysis.measures, heightCm, { at: x0.at, count: x0.count }, 1, px);
-      setDraft((d) => {
-        if (!d) return d;
-        const c = paletteColourFor(r.hex, d.palette);
-        const extras = (d.character.extras ?? []).map((x) => (x.id === tracing ? { ...x, ...r.patch, color: c.id } : x));
-        return { palette: c.palette, character: { ...d.character, extras } };
-      });
-      setFollow(false);
-      setShown(found.region);
-      setMiss(false);
-      setTracing(null);
+      void measureTap(tracing, x, y);
     } else if (armed && analysis) {
       const i = analysis.index[Math.floor(y) * pic.img.width + Math.floor(x)];
       if (i !== undefined && i !== 255) {
@@ -324,7 +390,15 @@ export function PictureEditor({ lang, t, itemLabel, heightCm, file, initial, onC
                   setMethod(a.method);
                   cutWith(a.mask);
                 }}>{t('autoCut')}</button>
+                {helpers.state.cutout === 'ready' && <button type="button" disabled={cutBusy} onClick={cutWithHelper}>{t('cutHelper')}</button>}
               </div>
+              {cutBusy && <p className="progress"><progress /> {t('cutHelperBusy')}</p>}
+              {cutNote && !cutBusy && <p className={cutNote === 'cutHelperFailed' ? 'callout warn' : 'hint'}>{t(cutNote)}</p>}
+              {helpers.state.cutout !== 'ready' && (
+                <p className="hint">
+                  {t('cutHelperOffer')} <HelperButton h="cutout" t={t} />
+                </p>
+              )}
             </div>
           )}
 
@@ -384,6 +458,7 @@ export function PictureEditor({ lang, t, itemLabel, heightCm, file, initial, onC
             <PipetteContext.Provider value={pipette}>
             <TracerContext.Provider value={tracer}>
               {hasPicture && <p className={armed || tracing || shown ? 'callout note' : 'hint'}>{t(note ?? (shown ? 'traced' : 'partsHint'))}</p>}
+              {tracing && traceBusy && <p className="hint">{t('traceHelperBusy')}</p>}
               <CharacterForm
                 character={draft.character}
                 palette={draft.palette}
@@ -391,6 +466,7 @@ export function PictureEditor({ lang, t, itemLabel, heightCm, file, initial, onC
                 t={t}
                 itemLabel={itemLabel}
                 heightCm={heightCm}
+                planHint={planHint}
                 onChange={(character) => {
                   // A new body plan reads the picture again (until she has changed anything else).
                   if (character.template !== draft.character.template && follow && analysis) {

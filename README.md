@@ -4,7 +4,7 @@
 
 Amigurumi crochet recipes from a reference picture. Recipes are in PT-BR (the default) and EN-US.
 
-It runs entirely in the browser. There is no server, no account and no AI service, so nothing costs money to run and nothing leaves the device. It installs from a link on a phone or a computer, and it works offline once it has been opened.
+It runs entirely in the browser. There is no server, no account and no AI service, so nothing costs money to run and nothing leaves the device. It installs from a link on a phone or a computer, and it works offline once it has been opened. Three optional helpers, small AI models, can be downloaded once to run on the device as well (see [On-device helpers](#on-device-helpers)).
 
 ## Status
 
@@ -18,7 +18,7 @@ It runs entirely in the browser. There is no server, no account and no AI servic
   - She sends a picture of the character, from the front and whole.
   - The app cuts it out, finds the head, body and legs, picks out the main colours, and drafts a character from them.
   - She checks each step: the cut-out, the guide lines, then the colours and parts, which she can change in a form or pick from the picture with a pipette (⌖).
-  - Everything runs on the device, with ordinary image processing. There is no AI model and nothing is uploaded.
+  - Everything runs on the device, with ordinary image processing, and nothing is uploaded. Optional on-device AI helpers can do the hard cut-outs, trace a tapped part by its shape, and suggest the body shape.
 - **Saved recipes: done.** See [Saved recipes](#saved-recipes).
 - **Web app:** tickable rounds, print, copy, and download as text. It works on phones.
 - **Not yet:** her own base (Phase 2), PDF booklet and 3D preview (Phase 2).
@@ -73,6 +73,18 @@ A file is plain JSON:
 
 An opened recipe is shown exactly as it was saved, so later engine changes never alter a pattern she is in the middle of. If today's engine would write it differently, a note says so and offers the new version.
 
+## On-device helpers
+
+They are optional and off until she downloads them, from "On-device helpers" on the main page or from the button where each one is used. Each is an AI model that runs in the browser: [Transformers.js](https://github.com/huggingface/transformers.js) with ONNX Runtime (WebAssembly, one thread), in a Web Worker. The models download once from huggingface.co and stay in the browser's storage, so they work offline. The picture never leaves the device. The engine that runs them (14 MB) is part of the app and is stored with the first helper.
+
+| Helper | Model (8-bit) | Download | Licence | Where it shows | On the test pictures |
+|---|---|---|---|---|---|
+| Better cut-out | `briaai/RMBG-1.4` | 44 MB | BRIA RMBG-1.4 (non-commercial) | Cut-out step: "Cut out with the helper" | Joined with the colour cut-out, 51 of 55 at ≥ 0.95 overlap (48 without). A photo goes from 0.37 to 0.98. |
+| Tap to trace | `Xenova/slimsam-77-uniform` | 14 MB | Apache-2.0 | Measuring an extra part by tapping it | 26 of 27 taps traced right (25 by colour alone) |
+| What is it? | `Xenova/clip-vit-base-patch32` (image half) | 89 MB | MIT | Colours and parts: a suggested body shape, used only if she confirms it | 49 of 55 right |
+
+On a desktop, one cut-out takes about 5 s. Tracing takes about 5 s to prepare a picture, then 0.2 s per tap, and a shape guess takes 0.1 s. A phone is several times slower. The shape descriptions (`src/helpers/prompts.ts`) are embedded once, by `node apps/web/scripts/kind-prompts.mjs`, into `src/helpers/kinds.json`, so the phone downloads only the image half of the model.
+
 ## Share it
 
 The app is published with GitHub Pages. Every push to `main` runs `.github/workflows/deploy.yml`: typecheck, tests, build, then publish. Pull requests run the same checks without publishing (`ci.yml`).
@@ -96,4 +108,5 @@ The app is published with GitHub Pages. Every push to `main` runs `.github/workf
 | `apps/web` | The app (Vite + React + TypeScript, static PWA) |
 | `apps/web/src/picture/` | Picture analysis: cut-out, measures, colours and roles, colour names, first character draft |
 | `apps/web/src/editor/` | The three-step picture editor and the character form |
+| `apps/web/src/helpers/` | The optional on-device helpers: catalog, worker, download and removal, how their answers are used |
 | `apps/web/src/store.ts` | Saved recipes (IndexedDB) and the `.pontinho.json` format |

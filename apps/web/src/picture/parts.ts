@@ -190,6 +190,13 @@ export function tracePart(img: Img, mask: Mask, tapX: number, tapY: number, sens
   return null;
 }
 
+/** A part found another way (the on-device tracing helper): its area and colour, as a tap's tracing gives them. */
+export function tracedFrom(region: Uint8Array, px: Px): Traced | null {
+  let area = 0;
+  for (let p = 0; p < region.length; p++) area += region[p];
+  return area < 8 ? null : { region, area, ...partColour(px, region) };
+}
+
 /** One pixel more all round, on the character only. */
 function dilate(region: Uint8Array, w: number, h: number, mask: Mask): Uint8Array {
   const out = region.slice();

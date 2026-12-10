@@ -23,6 +23,7 @@ import {
 import { UI, fill, type UIKey } from './i18n';
 import { RecipeView, roundsDone, rowKeys, tickKeys } from './RecipeView';
 import { PictureEditor, type EditorResult } from './editor/PictureEditor';
+import { HelpersPanel } from './helpers/HelpersPanel';
 import { SaveDialog, SavedRecipes } from './SavedRecipes';
 import { APP_VERSION, kvGet, kvSet, newId, putRecipe, saveProgress, type ProjectInput, type SavedRecipe, type Settings } from './store';
 import type { SavedPicture } from './picture/toSpec';
@@ -585,6 +586,7 @@ export default function App() {
               {t('seeRecipes', { n: rendered.length })}
             </button>
           )}
+          <HelpersPanel t={t} />
           <p className="footnote">{t('demoNote')}</p>
           <p className="footnote">{t('offline')}</p>
         </aside>

@@ -354,3 +354,8 @@ select.add { padding: 0.45rem 0.6rem; border: 1px dashed var(--accent); border-r
 .icard button.trace.on { background: var(--accent, #b5462f); color: #fff; border-color: transparent; }
 .canvas-box { position: relative; }
 .pin-note { position: absolute; left: 0.5rem; right: 0.5rem; bottom: 0.4rem; margin: 0; padding: 0.3rem 0.6rem; border-radius: 8px; background: rgb(255 255 255 / 0.92); font-size: 0.85rem; text-align: center; pointer-events: none; }
+
+/* On-device helpers */
+.helpers .helper { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; flex-wrap: wrap; padding: 0.4rem 0; border-top: 1px solid var(--line); }
+.helpers .helper .hint { margin: 0.2rem 0 0; display: inline-block; }
+.helper-ready { color: var(--ok); font-size: 0.9rem; white-space: nowrap; }

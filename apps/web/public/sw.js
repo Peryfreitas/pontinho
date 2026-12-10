@@ -3,6 +3,8 @@
 //   keep files for 10 minutes), so opening or refreshing the app shows the latest version. The saved copy is used
 //   offline, or when the network is too slow.
 // - Scripts and styles have the build's hash in their names and never change, so they come from the cache first.
+// - The optional helpers (models and their engine) are kept apart, in 'pontinho-helpers', by the helpers' own code:
+//   this worker never deletes that cache, and leaves the engine's .wasm to it rather than keeping a second copy.
 const CACHE = 'pontinho-v4';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icon.svg'];
 const SLOW_MS = 4000;
@@ -25,7 +27,8 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      // Only this app's older copies: the helpers' cache stays.
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('pontinho-v') && k !== CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });
@@ -33,6 +36,7 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
+  if (new URL(req.url).pathname.endsWith('.wasm')) return;
   event.respondWith(req.mode === 'navigate' ? page(req) : file(req));
 });
 
@@ -79,9 +83,20 @@ async function file(req) {
   return net().catch(() => Response.error());
 }
 
-/** Drops the scripts and styles of earlier versions, so the cache does not grow with every update. */
+/**
+ * Drops the scripts and styles of earlier versions, so the cache does not grow with every update. Kept: the files
+ * the page links to, and the files those name in turn (scripts loaded later, such as the helpers' worker).
+ */
 async function forgetOldAssets(cache, html) {
-  const keep = new Set(assetsOf(html).map((a) => new URL(a, self.registration.scope).href));
-  if (!keep.size) return;
-  for (const k of await cache.keys()) if (hashed(k.url) && !keep.has(k.url)) await cache.delete(k);
+  const linked = assetsOf(html).map((a) => new URL(a, self.registration.scope).href);
+  if (!linked.length) return;
+  const cached = (await cache.keys()).filter((k) => hashed(k.url));
+  const name = (url) => new URL(url).pathname.split('/').pop();
+  const keep = new Set(linked);
+  for (let i = 0, todo = [...linked]; i < todo.length; i++) {
+    const res = /\.(m?js|css)$/.test(todo[i]) ? await cache.match(todo[i], { ignoreVary: true }) : undefined;
+    const text = res ? await res.text() : '';
+    for (const k of cached) if (!keep.has(k.url) && text.includes(name(k.url))) keep.add(k.url), todo.push(k.url);
+  }
+  for (const k of cached) if (!keep.has(k.url)) await cache.delete(k);
 }

@@ -168,6 +168,8 @@ interface FormProps {
   itemLabel: (type: string) => string;
   /** The doll's height: extra parts start at sizes that suit it. */
   heightCm?: number;
+  /** "What is it?" (an on-device helper): its likeliest body plan, or 'busy' while it looks. */
+  planHint?: { plan: BodyPlan; p: number } | 'busy' | null;
 }
 
 type OutfitRow = 'skin' | 'hands' | 'topColor' | 'sleeves' | 'bottomColor' | 'legsColor' | 'socks' | 'shoes' | 'shoeStripe' | 'boot' | 'collar' | 'wristband';
@@ -179,7 +181,7 @@ const OUTFIT_ROWS: Partial<Record<BodyPlan, Partial<Record<OutfitRow, UIKey | nu
   half_fish: { topColor: 'lbl_half_top', bottomColor: 'lbl_fish_bottom', legsColor: null, socks: null, shoes: 'lbl_fish_shoes', shoeStripe: null, boot: null },
 };
 
-export function CharacterForm({ character: ch, palette, onChange, lang, t, itemLabel, heightCm = 25 }: FormProps) {
+export function CharacterForm({ character: ch, palette, onChange, lang, t, itemLabel, heightCm = 25, planHint }: FormProps) {
   const tracer = useContext(TracerContext);
   const up = (p: Partial<CharacterSpec>) => onChange({ ...ch, ...p });
   const outfit = (p: Partial<OutfitSpec>) => up({ outfit: { ...ch.outfit, ...p } });
@@ -315,6 +317,14 @@ export function CharacterForm({ character: ch, palette, onChange, lang, t, itemL
       </label>
       <Pick label={t('plan')} value={ch.template} onChange={setPlan} options={BODY_PLANS.map((p) => [p, t(`plan_${p}`)])} />
       <p className="hint">{t(`planHint_${ch.template}`)}</p>
+      {planHint === 'busy' && <p className="hint">{t('kindBusy')}</p>}
+      {planHint && planHint !== 'busy' && planHint.plan === ch.template && <p className="hint">{t('kindAgrees', { plan: t(`plan_${planHint.plan}`) })}</p>}
+      {planHint && planHint !== 'busy' && planHint.plan !== ch.template && (
+        <p className="callout note">
+          {t('kindSuggest', { plan: t(`plan_${planHint.plan}`), pct: Math.round(planHint.p * 100) })}{' '}
+          <button type="button" className="link" onClick={() => setPlan(planHint.plan)}>{t('kindUse')}</button>
+        </p>
+      )}
 
       {isObject && (
         <Section title={t('secObject')} open>
