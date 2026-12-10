@@ -18,11 +18,30 @@ import { transition } from '../distribute';
 /** Last face row of the ball: below it, the ball takes the top's colour (a coat, a dress, feathers…). */
 const faceEnd = (c: Ctx) => clamp(c.dims.head.eyeRows[1] + 5, 1, c.dims.head.rows);
 
+/**
+ * The coat's trim on the round body (the outfit's collar colour): a band where the coat starts, under the face, and
+ * one at its hem, near the bottom. Each is about 0.6 cm.
+ */
+export function roundTrimRows(c: Ctx): { top: [number, number]; hem: [number, number] } | null {
+  const lower = c.ch.garments.find((g) => g.type === 'top')?.color ?? c.ch.outfit.top;
+  const trim = c.ch.outfit.neck;
+  if (!trim || trim === lower || lower === c.ch.outfit.skin) return null;
+  const H = c.dims.head.rows;
+  const from = faceEnd(c) + 1;
+  const n = Math.max(1, Math.round(0.6 / c.dims.gauge.rowCm));
+  if (from + 2 * n + 2 > H - 3) return null;
+  const hem = clamp(Math.round(0.8 * H), from + n + 2, H - 2 - n);
+  return { top: [from, from + n - 1], hem: [hem, hem + n - 1] };
+}
+
 export function ballRecipe(c: Ctx): RecipeDraft {
   const r = headRecipe(c);
   // The top's colour: its garment's, or the outfit's top colour (a character read from a picture has no garment).
   const lower = c.ch.garments.find((g) => g.type === 'top')?.color ?? c.ch.outfit.top;
   const from = faceEnd(c);
+  const trim = roundTrimRows(c);
+  const inBand = (n: number, b: [number, number]) => n >= b[0] && n <= b[1];
+  const colourOf = (n: number) => (trim && (inBand(n, trim.top) || inBand(n, trim.hem)) ? c.ch.outfit.neck! : lower);
   const pieces = r.pieces.map((p) =>
     p.id !== 'head'
       ? p
@@ -31,8 +50,8 @@ export function ballRecipe(c: Ctx): RecipeDraft {
           id: 'round_body',
           name: m('piece_round_body'),
           before: [m('round_body_start')],
-          after: [],
-          rows: lower !== c.ch.outfit.skin ? p.rows.map((row) => (row.n > from ? { ...row, color: lower } : row)) : p.rows,
+          after: trim ? [m('round_trim_tip')] : [],
+          rows: lower !== c.ch.outfit.skin ? p.rows.map((row) => (row.n > from ? { ...row, color: colourOf(row.n) } : row)) : p.rows,
         },
   );
   const placements = r.placements.map((pl) => (pl.onto === 'head' ? { ...pl, onto: 'round_body' } : pl));
@@ -102,6 +121,12 @@ export function trunkLayout(c: Ctx) {
   return { counts, R, back, chest, decRows };
 }
 
+/** The neck's rounds, from the head end: it widens by 6 at even steps to its base. */
+export function neckCounts(n: { top: number; base: number; rows: number }): number[] {
+  const steps = Math.max(0, Math.round((n.base - n.top) / 6));
+  return Array.from({ length: n.rows }, (_, i) => n.top + 6 * Math.min(steps, Math.floor((i * (steps + 1)) / n.rows)));
+}
+
 /** The lying body: worked from the back end (where a tail goes) to the chest, closed at both ends. */
 export function trunkRecipe(c: Ctx, horse: boolean): RecipeDraft {
   const T = trunkLayout(c);
@@ -113,10 +138,23 @@ export function trunkRecipe(c: Ctx, horse: boolean): RecipeDraft {
   ];
   const placements: Placement[] = [];
   if (horse) placements.push({ what: m('what_torso'), onto: 'trunk', rows: [clamp(T.chest - 3, 1, T.R), T.chest], how: m('how_centaur_torso') });
+  const nk = horse ? undefined : c.dims.beastNeck;
+  if (nk) {
+    // An open tube from the head end to the body end; a long one stands with a wire inside (not for babies).
+    const start = { type: 'chain_ring' as const, n: nk.top };
+    const counts = neckCounts(nk);
+    const long = counts.length * c.dims.gauge.rowCm > (2 * nk.base * c.dims.gauge.stitchCm) / Math.PI;
+    pieces.push({
+      id: 'neck', name: m('piece_neck'), quantity: 1, start, rows: rowsFromCounts(start, counts, { color: () => color }),
+      // Stuffed once its wide end is on the body (see its notes), so no "stuff" step here.
+      finish: { type: 'open' }, stuffing: 'none', before: [m('neck_start')], after: long && !c.forBaby ? [m('neck_wire')] : [],
+    });
+    placements.push({ what: m('what_neck'), onto: 'trunk', rows: [clamp(T.chest - 1, 1, T.R), clamp(T.chest + 2, 1, T.R)], how: m('how_beast_neck') });
+  }
   return draft(horse ? 'horse_body' : 'body', 'body', m(horse ? 'recipe_horse_body' : 'recipe_trunk'), c.dims.gauge.hookMm, {
     pieces,
     placements,
-    connects: [m(horse ? 'connect_horse_body' : 'connect_trunk')],
+    connects: [m(horse ? 'connect_horse_body' : nk ? 'connect_trunk_neck' : 'connect_trunk')],
   });
 }
 
@@ -139,7 +177,11 @@ export function fourLegsRecipe(c: Ctx): RecipeDraft {
 export function beastHeadRecipe(c: Ctx): RecipeDraft {
   const r = headRecipe(c);
   const T = trunkLayout(c);
-  return { ...r, placements: [...r.placements, { what: m('what_head'), onto: 'trunk', rows: [clamp(T.R - T.decRows - 1, 1, T.R), T.R], how: m('how_beast_head') }] };
+  const on: Placement = c.dims.beastNeck
+    ? { what: m('what_head'), onto: 'neck', rows: [1, 2], how: m('how_head_on_neck') }
+    : { what: m('what_head'), onto: 'trunk', rows: [clamp(T.R - T.decRows - 1, 1, T.R), T.R], how: m('how_beast_head') };
+  const connects = r.connects.map((x) => (x.key === 'connect_head_sewn' ? m(c.dims.beastNeck ? 'connect_head_neck' : 'connect_head_beast') : x));
+  return { ...r, placements: [...r.placements, on], connects };
 }
 
 /**
@@ -170,7 +212,7 @@ export function beastAssembly(c: Ctx, recipes: RecipeDraft[], s: { legs: boolean
   const notes: Msg[] = [];
   const has = (id: string) => recipes.some((r) => r.id === id);
   if (s.legs) notes.push(m('asm_beast_legs'));
-  if (s.head && s.body) notes.push(m('asm_beast_head'));
+  if (s.head && s.body) notes.push(m(c.dims.beastNeck ? 'asm_beast_neck' : 'asm_beast_head'));
   if (has('hair')) notes.push(m('asm_hair'));
   if (recipes.some((r) => r.kind === 'headwear' || r.kind === 'accessory' || r.kind === 'detail')) notes.push(m('asm_items'));
   if (recipes.some((r) => r.kind === 'extra')) notes.push(m('asm_extras'));

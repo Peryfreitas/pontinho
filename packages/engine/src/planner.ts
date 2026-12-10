@@ -18,7 +18,7 @@ import { accessoryRecipe, detailRecipe, garmentRecipe, headwearRecipe } from './
 import { extraRecipe } from './parts/extras';
 import {
   ballRecipe, beastAssembly, beastHeadRecipe, feetRecipe, fishTailRecipe, fourLegsRecipe, littleArmsRecipe, ontoBall, ontoTrunk,
-  roundAssembly, tailOntoHorse, trunkLayout, trunkRecipe,
+  neckCounts, roundAssembly, tailOntoHorse, trunkLayout, trunkRecipe,
 } from './parts/plans';
 import { objectAssembly, objectOf, objectRecipe } from './parts/objects';
 import { freeAssembly, freeNames, freePieces, freePlacement, freeRecipe, freeRefCounts } from './parts/free';
@@ -66,7 +66,7 @@ function resolveDims(p: Project): Dims {
     // Objects take only the gauge; the doll's sizes are kept for the parts that ask for them (extras' defaults).
     if (SELF_SIZED_PLANS.includes(plan)) return dimsFromTemplate(heightCm, g, shape);
     if (plan === 'round_feet') return dimsForRound(heightCm, g, shape);
-    if (plan === 'four_legs') return dimsForFourLegs(heightCm, g, shape);
+    if (plan === 'four_legs') return dimsForFourLegs(heightCm, g, shape, p.character.beast);
     const upper = cal ? dimsFromRatios(heightCm, g, shape, cal) : dimsFromTemplate(heightCm, g, shape);
     return dimsForHalf(upper, plan === 'half_horse' ? 'horse' : 'fish');
   }
@@ -268,6 +268,7 @@ export function generate(p: Project): Output {
       arm: armLayout(c).counts,
       ...(round ? { round_body: classicCounts(dims.head.max, dims.head.plainRows, 6), foot: legLayout(c).counts } : {}),
       ...(dims.trunk ? { trunk: trunkLayout(c).counts } : {}),
+      ...(dims.beastNeck ? { neck: neckCounts(dims.beastNeck) } : {}),
       ...(free ? freeRefCounts(c) : {}),
     },
   };

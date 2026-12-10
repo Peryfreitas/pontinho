@@ -98,6 +98,18 @@ describe('putting it together', () => {
     expect(toMarkdown(renderOutput(out, 'pt'))).toContain('Montado com 5 peças');
   });
 
+  it('a disc on four legs: a cushion with four tubes underneath', () => {
+    const disc: FreePiece = { ...defaultFreePiece('cushion', 'd', 'navy'), widthCm: 12, lengthCm: 4, eyes: true };
+    const legs: FreePiece = { ...defaultFreePiece('tube', 'l', 'navy', 'd'), widthCm: 2.5, lengthCm: 5, count: 4, at: 'bottom_sides', open: true };
+    const out = make([disc, legs]);
+    const pl = out.recipes[0].placements.find((x) => x.onto === 'free_d' && x.how?.key === 'how_free_bottom_sides')!;
+    expect(pl.rows[0] / piece(out, 'd').rows.length).toBeGreaterThan(0.6);
+    near(widest(piece(out, 'd')), 12);
+    const md = toMarkdown(renderOutput(out, 'pt'));
+    expect(md).toContain('Tubo (faça 4)');
+    expect(md).toContain('Montado com 5 peças');
+  });
+
   it('pieces with no name are named after their shape, numbered when two share it', () => {
     const md = toMarkdown(renderOutput(make([one('ball', { id: 'a' }), one('ball', { id: 'b', on: 'a', at: 'top' }), one('cone', { id: 'k', on: 'b', at: 'front' })]), 'pt'));
     expect(md).toContain('### Bola 1');

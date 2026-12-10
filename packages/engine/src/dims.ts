@@ -3,6 +3,7 @@
  * They come either from the standing-chibi template at a chosen height, or from her own base doll.
  */
 import type { Base, Dims, Gauge } from './types';
+import type { BeastSpec } from './spec';
 import { makeGauge } from './gauge';
 import { clamp, decreaseTo, eyeSizeFor, eyeSizeFromCurve, halfPerimeter, increaseTo, round6, roundEven } from './geometry';
 import type { Calibration } from './calibration';
@@ -149,11 +150,31 @@ function standingLegs(acrossCm: number, visibleCm: number, tuckCm: number, g: Ga
 }
 
 /** A four-legged animal, chibi style: a big head on a lying body, four short legs. Heights are to the top of the head. */
-export const FOUR_LEGS = { headShare: 0.42, wideOvalAspect: 1.15, eyeLineFromTop: 0.55, trunkShare: 0.36, trunkLength: 1.45, legShare: 0.24, legToTrunk: 0.4 };
+export const FOUR_LEGS = {
+  headShare: 0.42, wideOvalAspect: 1.15, eyeLineFromTop: 0.55, trunkShare: 0.36, trunkLength: 1.45, legShare: 0.24, legToTrunk: 0.4,
+  /** The body's length over its width, per choice. */
+  bodyLength: { round: 1, long: 1.45, longer: 2 },
+  /** A neck rises at about 45°: this share of its length adds to the height. */
+  neckRise: 0.7,
+  /** The neck's base as a share of the body's round, and its top as a share of its base. */
+  neckBase: 0.42, neckTop: 0.8,
+};
 
-export function dimsForFourLegs(heightCm: number, gauge: Gauge, shape: 'round' | 'wide_oval'): Dims {
+export function dimsForFourLegs(heightCm: number, gauge: Gauge, shape: 'round' | 'wide_oval', beast?: BeastSpec): Dims {
   const P = FOUR_LEGS;
   const g = gauge;
+  // The height is to the top of the head: a neck lifts the head, so the rest is sized for the height left.
+  const neckCm = clamp(beast?.neckCm ?? 0, 0, 0.8 * heightCm);
+  const H = Math.max(0.5 * heightCm, heightCm - P.neckRise * neckCm);
+  const d = fourLegsAt(H, g, shape, P.bodyLength[beast?.body ?? 'long']);
+  if (neckCm < g.rowCm * 2) return { ...d, heightCm };
+  const base = Math.max(12, round6(P.neckBase * d.trunk!.max));
+  const top = Math.max(12, round6(P.neckTop * base));
+  return { ...d, heightCm, beastNeck: { top, base, rows: Math.max(3, Math.round(neckCm / g.rowCm)) } };
+}
+
+function fourLegsAt(heightCm: number, g: Gauge, shape: 'round' | 'wide_oval', trunkLength: number): Dims {
+  const P = FOUR_LEGS;
   const doll = dimsFromTemplate(heightCm, g, shape);
   const hHead = P.headShare * heightCm;
   const wHead = shape === 'wide_oval' ? P.wideOvalAspect * hHead : hHead;
@@ -172,7 +193,7 @@ export function dimsForFourLegs(heightCm: number, gauge: Gauge, shape: 'round' |
     body: doll.body,
     arm: { ...doll.arm, attach: 'sewn' },
     leg: standingLegs(P.legToTrunk * across, P.legShare * heightCm, 0.12 * across, g),
-    trunk: trunkFor(across, P.trunkLength * across, g),
+    trunk: trunkFor(across, trunkLength * across, g),
   };
 }
 

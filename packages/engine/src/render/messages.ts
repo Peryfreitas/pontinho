@@ -388,6 +388,10 @@ export const MESSAGES: Record<string, Entry> = {
     () => 'Comece pelo topo. O início da carreira (marcador) fica nas costas: o rosto é o lado oposto ao marcador.',
     () => 'Start at the top. The start of the round (marker) is at the back: the face is opposite the marker.',
   ),
+  round_trim_tip: e(
+    () => 'As faixas na cor da barra marcam onde o casaco começa e a barra de baixo. Para um efeito de pelo, essas voltas podem ser escovadas depois de prontas (funciona melhor com fio acrílico).',
+    () => 'The bands in the trim colour mark where the coat starts and its hem. For a fur look, those rounds can be brushed once it is done (works best with acrylic yarn).',
+  ),
   connect_round_body: e(() => 'Fecha sozinha; os pés e os braços são costurados nela depois.', () => 'Closes by itself; the feet and arms are sewn onto it afterwards.'),
   recipe_feet: e(() => 'Pés', () => 'Feet'),
   piece_foot: e(() => 'Pé', () => 'Foot'),
@@ -406,6 +410,27 @@ export const MESSAGES: Record<string, Entry> = {
     () => 'Start at the back end (where the tail goes) and work towards the chest. The start of the round (marker) stays underneath, on the belly.',
   ),
   connect_trunk: e(() => 'Fecha sozinho; a cabeça e as quatro patas são costuradas nele depois.', () => 'Closes by itself; the head and the four legs are sewn onto it afterwards.'),
+  connect_trunk_neck: e(
+    () => 'O corpo fecha sozinho; o pescoço e as quatro patas são costurados nele depois, e a cabeça no pescoço.',
+    () => 'The body closes by itself; the neck and the four legs are sewn onto it afterwards, and the head onto the neck.',
+  ),
+  piece_neck: e(() => 'Pescoço', () => 'Neck'),
+  neck_start: e(
+    () => 'Comece pela ponta da cabeça (a mais estreita) e trabalhe em direção ao corpo. Fica aberto nas duas pontas: costure a ponta larga no corpo, encha firmemente e depois costure a cabeça na ponta estreita.',
+    () => 'Start at the head end (the narrower one) and work towards the body. It stays open at both ends: sew the wide end onto the body, stuff it firmly, then sew the head onto the narrow end.',
+  ),
+  neck_wire: e(
+    () => 'Para o pescoço ficar em pé, passe por dentro um limpador de cachimbo ou arame encapado, dobrado nas pontas, antes de encher, com uma ponta entrando um pouco no corpo.',
+    () => 'To keep the neck up, put a pipe cleaner or covered wire inside before stuffing, ends folded over, one end reaching a little into the body.',
+  ),
+  connect_head_neck: e(() => 'Costurada na ponta estreita do pescoço.', () => 'Sewn onto the neck’s narrow end.'),
+  connect_head_beast: e(() => 'Costurada na ponta da frente do corpo.', () => 'Sewn onto the front end of the body.'),
+  what_neck: e(() => 'Pescoço (ponta larga)', () => 'Neck (wide end)'),
+  how_beast_neck: e(() => 'em cima da ponta da frente, inclinado para cima e para a frente', () => 'on top of the front end, angled up and forward'),
+  how_head_on_neck: e(
+    () => 'a ponta estreita do pescoço embaixo da cabeça, um pouco atrás do rosto',
+    () => 'the neck’s narrow end under the head, a little behind the face',
+  ),
   connect_horse_body: e(() => 'Fecha sozinho; o tronco da boneca e as quatro patas são costurados nele depois.', () => 'Closes by itself; the doll’s torso and the four legs are sewn onto it afterwards.'),
   recipe_beast_legs: e(() => 'Patas (4)', () => 'Legs (4)'),
   connect_beast_legs: e(() => 'Abertas em cima: encha e costure embaixo do corpo.', () => 'Open at the top: stuff them and sew them under the body.'),
@@ -785,6 +810,10 @@ export const MESSAGES: Record<string, Entry> = {
   asm_beast_legs: e(
     () => 'Prenda as quatro patas com alfinetes embaixo do corpo, as da frente perto do peito e as de trás perto do rabo. Confira se fica em pé reto, então costure.',
     () => 'Pin the four legs under the body, the front pair near the chest and the back pair near the tail end. Check it stands level, then sew.',
+  ),
+  asm_beast_neck: e(
+    () => 'Costure o pescoço em cima da ponta da frente do corpo, inclinado para cima e para a frente; depois a cabeça na ponta estreita do pescoço.',
+    () => 'Sew the neck on top of the body’s front end, angled up and forward; then the head onto the neck’s narrow end.',
   ),
   asm_beast_head: e(() => 'Costure a cabeça na ponta da frente do corpo, em cima, um pouco inclinada para cima.', () => 'Sew the head onto the front end of the body, on top, tilted slightly up.'),
   asm_centaur: e(() => 'Costure a base do tronco da boneca em cima do corpo de cavalo, perto do peito.', () => 'Sew the base of the doll’s torso on top of the horse body, near the chest end.'),

@@ -57,6 +57,25 @@ describe('round body with feet', () => {
     expect(asm.notes.map((n) => n.key)).not.toContain('asm_legs_body');
   });
 
+  it('a coat trim: bands in its colour where the coat starts and at its hem', () => {
+    const ball = (neck?: string) => make(round(FOOTBALL_PLAYER, { outfit: { ...FOOTBALL_PLAYER.outfit, neck } }), whole(15)).recipes.find((r) => r.id === 'round_body')!.pieces[0];
+    const plain = ball(undefined);
+    const lower = plain.rows.at(-1)!.color;
+    const trim = lower === 'white' ? 'gold' : 'white';
+    const b = ball(trim);
+    const bands = b.rows.filter((r) => r.color === trim).map((r) => r.n);
+    expect(bands.length).toBeGreaterThanOrEqual(2);
+    // Two bands: one right under the face, one near the bottom; the coat colour between and below.
+    const gaps = bands.slice(1).filter((n, i) => n - bands[i] > 1);
+    expect(gaps.length).toBe(1);
+    expect(bands[0]).toBe(plain.rows.findIndex((r) => r.color === lower) + 1);
+    expect(bands.at(-1)! / b.rows.length).toBeGreaterThan(0.7);
+    expect(b.rows.at(-1)!.color).toBe(lower);
+    expect(b.after!.map((x) => x.key)).toContain('round_trim_tip');
+    // The same colour as the coat: no trim.
+    expect(ball(lower).rows.map((r) => r.color)).toEqual(plain.rows.map((r) => r.color));
+  });
+
   it('is as wide as the height asks, with the face above the middle', () => {
     const g = makeGauge();
     for (const h of [8, 15, 30]) {
@@ -177,6 +196,44 @@ describe('four legs', () => {
     }
   });
 
+  it('can have a neck: the head goes on it, and the rest shrinks so the height stays', () => {
+    const g = makeGauge();
+    const out = make(plan('four_legs', FOREST_GIRL, { beast: { neckCm: 8 } }), whole(25));
+    const body = recipe(out, 'body');
+    expect(body.pieces.map((p) => p.id)).toEqual(['trunk', 'neck']);
+    const neck = body.pieces[1];
+    expect(neck.start).toEqual({ type: 'chain_ring', n: neck.rows[0].count });
+    expect(neck.finish.type).toBe('open');
+    expect(Math.abs((neck.rows.length * g.rowCm) / 8 - 1)).toBeLessThan(0.1);
+    // Wider at the body end; a long neck gets a wire, not for babies.
+    expect(neck.rows.at(-1)!.count).toBeGreaterThan(neck.rows[0].count);
+    expect(neck.after!.map((x) => x.key)).toContain('neck_wire');
+    const onTrunk = body.placements.find((p) => p.what.key === 'what_neck')!;
+    expect(onTrunk.onto).toBe('trunk');
+    expect(onTrunk.rows[0] / body.pieces[0].rows.length).toBeGreaterThan(0.6);
+    const head = recipe(out, 'head').placements.find((p) => p.what.key === 'what_head')!;
+    expect(head).toMatchObject({ onto: 'neck', rows: [1, 2] });
+    expect(recipe(out, 'assembly').notes.map((n) => n.key)).toContain('asm_beast_neck');
+    // The head is sized for the height left under it: 25 − 0.7 × 8.
+    const headAcross = (widest(recipe(out, 'head').pieces[0]) * g.stitchCm) / Math.PI;
+    const oval = FOREST_GIRL.headShape === 'wide_oval' ? 1.15 : 1;
+    expect(Math.abs(headAcross / (0.42 * (25 - 0.7 * 8) * oval) - 1)).toBeLessThan(0.15);
+    const md = toMarkdown(renderOutput(out, 'pt'));
+    expect(md).toContain('Cabeça — Pescoço, carreiras 1–2');
+    // For a baby: no wire. Only the head: still placed on the neck.
+    const baby = generate({ character: plan('four_legs', FOREST_GIRL, { beast: { neckCm: 8 } }), palette: PALETTE, selection: [{ kind: 'entire' }], fit: whole(25), options: { forBaby: true } });
+    expect(baby.recipes.find((r) => r.id === 'body')!.pieces[1].after).toEqual([]);
+    const alone = check({ character: plan('four_legs', FOREST_GIRL, { beast: { neckCm: 8 } }), palette: PALETTE, selection: [{ kind: 'head' }], fit: whole(25) });
+    expect(alone.recipes[0].placements.at(-1)!.onto).toBe('neck');
+  });
+
+  it('a round, long or longer body', () => {
+    const rows = (body: 'round' | 'long' | 'longer') => recipe(make(plan('four_legs', FOREST_GIRL, { beast: { body } }), whole(20)), 'body').pieces[0].rows.length;
+    expect(rows('round')).toBeLessThan(rows('long'));
+    expect(rows('long')).toBeLessThan(rows('longer'));
+    expect(rows('long')).toBe(recipe(make(plan('four_legs'), whole(20)), 'body').pieces[0].rows.length);
+  });
+
   it('moves everything the doll sews on its body or holds onto the lying body or a front paw', () => {
     const out = make(plan('four_legs', FOREST_GIRL, { extras: allExtras(20) }), whole(20));
     const placements = out.recipes.filter((r) => r.kind !== 'assembly').flatMap((r) => r.placements);
@@ -253,8 +310,10 @@ describe('every body plan', () => {
         fc.constantFrom('round' as const, 'wide_oval' as const),
         fc.constantFrom('chibi' as const, 'classic' as const),
         fc.boolean(),
-        (template, base, sel, f, headShape, proportions, baby) => {
-          const ch = plan(template, base, { headShape, proportions, extras: allExtras(20) });
+        fc.record({ body: fc.constantFrom('round' as const, 'long' as const, 'longer' as const), neckCm: fc.integer({ min: 0, max: 30 }) }),
+        fc.constantFrom(undefined, 'white', 'gold'),
+        (template, base, sel, f, headShape, proportions, baby, beast, trim) => {
+          const ch = plan(template, base, { headShape, proportions, extras: allExtras(20), beast, outfit: { ...base.outfit, neck: trim } });
           check({ character: ch, palette: PALETTE, selection: sel.map((kind) => ({ kind }) as PartRequest), fit: f as Fit, options: { forBaby: baby } });
         },
       ),

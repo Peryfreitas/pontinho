@@ -173,7 +173,7 @@ interface FormProps {
 type OutfitRow = 'skin' | 'hands' | 'topColor' | 'sleeves' | 'bottomColor' | 'legsColor' | 'socks' | 'shoes' | 'shoeStripe' | 'boot' | 'collar' | 'wristband';
 /** Per body plan: rows renamed (a key) or left out (null); rows not listed keep the standing doll's name. */
 const OUTFIT_ROWS: Partial<Record<BodyPlan, Partial<Record<OutfitRow, UIKey | null>>>> = {
-  round_feet: { topColor: 'lbl_round_top', bottomColor: null, legsColor: null, socks: null, shoes: 'feet', shoeStripe: null, boot: null, collar: null },
+  round_feet: { topColor: 'lbl_round_top', bottomColor: null, legsColor: null, socks: null, shoes: 'feet', shoeStripe: null, boot: null, collar: 'lbl_round_trim' },
   four_legs: { skin: 'lbl_four_skin', hands: null, topColor: 'lbl_four_top', sleeves: null, bottomColor: null, legsColor: 'lbl_four_legs', socks: null, shoes: 'lbl_four_shoes', shoeStripe: null, boot: null, collar: null, wristband: null },
   half_horse: { topColor: 'lbl_half_top', bottomColor: 'lbl_horse_bottom', legsColor: 'lbl_horse_legs', socks: null, shoes: 'lbl_horse_shoes', shoeStripe: null, boot: null },
   half_fish: { topColor: 'lbl_half_top', bottomColor: 'lbl_fish_bottom', legsColor: null, socks: null, shoes: 'lbl_fish_shoes', shoeStripe: null, boot: null },
@@ -443,6 +443,15 @@ export function CharacterForm({ character: ch, palette, onChange, lang, t, itemL
         {row('boot') && <Toggle label={t('boot')} checked={!!ch.outfit.boot} onChange={(v) => outfit({ boot: v ? { rows: 4, cuff: true } : undefined })} />}
         {row('collar') && C(row('collar')!, ch.outfit.neck, (v) => outfit({ neck: v }), true)}
         {row('wristband') && C(row('wristband')!, ch.outfit.wristband, (v) => outfit({ wristband: v }), true)}
+        {ch.template === 'round_feet' && <p className="hint">{t('roundTrimHint')}</p>}
+        {ch.template === 'four_legs' && (
+          <>
+            <Seg label={t('beastBody')} value={ch.beast?.body ?? 'long'} onChange={(v) => up({ beast: { ...ch.beast, body: v === 'long' ? undefined : v } })}
+              options={[['round', t('beastBody_round')], ['long', t('beastBody_long')], ['longer', t('beastBody_longer')]]} />
+            {cm('beastNeck', ch.beast?.neckCm ?? 0, 0, 30, (v) => up({ beast: { ...ch.beast, neckCm: v || undefined } }))}
+            <p className="hint">{t('beastNeckHint')}</p>
+          </>
+        )}
       </Section>
 
       <Section title={t('secFace')}>

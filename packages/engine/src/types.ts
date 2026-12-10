@@ -191,6 +191,8 @@ export interface Dims {
    * Half fish: `tail` is the mermaid's tail (a tube from the fin to the torso) and its fin.
    */
   trunk?: { max: number; incRows: number; plainRows: number; rows: number };
+  /** Four legs: a neck, an open tube worked from the head end (top) to the body end (base). */
+  beastNeck?: { top: number; base: number; rows: number };
   tail?: { lengthCm: number; baseCm: number; tipCm: number; finLengthCm: number; finWidthCm: number };
 }
 

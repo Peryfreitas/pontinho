@@ -193,6 +193,14 @@ export const OBJECT_PLANS: BodyPlan[] = ['flat_piece', 'band', 'container'];
 /** Plans sized by their own pieces' measurements, not by a height: the objects and the free body. */
 export const SELF_SIZED_PLANS: BodyPlan[] = [...OBJECT_PLANS, 'free'];
 
+/** Four legs: the lying body's length, and a neck between it and the head. */
+export interface BeastSpec {
+  /** As long as it is wide (round: a pig, a beetle), a little longer (long, the default) or much longer (a lizard, a dachshund). */
+  body?: 'round' | 'long' | 'longer';
+  /** A neck between the body and the head, in cm along the neck (none or 0: the head sits on the body). */
+  neckCm?: number;
+}
+
 /** One colour band of an object, with its width relative to the others. */
 export interface Stripe {
   color: string;
@@ -237,6 +245,8 @@ export interface CharacterSpec {
   template: BodyPlan;
   /** Chibi (big head, her style; default) or classic doll proportions (fitted to free patterns). */
   proportions?: 'chibi' | 'classic';
+  /** Four legs: the body's length and a neck. */
+  beast?: BeastSpec;
   headShape: 'round' | 'wide_oval';
   outfit: OutfitSpec;
   face: FaceSpec;
