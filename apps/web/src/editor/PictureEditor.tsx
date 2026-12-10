@@ -356,6 +356,7 @@ export function PictureEditor({ lang, t, itemLabel, heightCm, file, initial, onC
                 lang={lang}
                 t={t}
                 itemLabel={itemLabel}
+                heightCm={heightCm}
                 onChange={(character) => {
                   setFollow(false);
                   setDraft({ ...draft, character });

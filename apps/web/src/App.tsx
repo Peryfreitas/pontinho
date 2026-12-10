@@ -155,7 +155,8 @@ export default function App() {
   const palette = isCustom ? custom!.palette : PALETTE;
   const character = useMemo(() => ({ ...picked, proportions }), [picked, proportions]);
   const r = useMemo(() => new Renderer(lang, palette), [lang, palette]);
-  const itemLabel = (type: string) => (type === 'top' ? t('top') : r.t({ key: ITEM_TITLE[type] }));
+  // Extra parts pass their message key (x_horn…) directly.
+  const itemLabel = (type: string) => (type === 'top' ? t('top') : r.t({ key: ITEM_TITLE[type] ?? type }));
 
   useEffect(() => {
     document.documentElement.lang = lang === 'pt' ? 'pt-BR' : 'en-US';
@@ -347,6 +348,7 @@ export default function App() {
     { title: 'headwear', kind: 'headwear', items: character.headwear.map((h) => ({ id: h.id, label: itemLabel(h.type) })) },
     { title: 'accessories', kind: 'accessory', items: character.accessories.map((a) => ({ id: a.id, label: itemLabel(a.type) })) },
     { title: 'details', kind: 'detail', items: character.details.map((d) => ({ id: d.id, label: r.t({ key: 'recipe_number', p: { v: d.value } }) })) },
+    { title: 'extras', kind: 'extra', items: (character.extras ?? []).map((x) => ({ id: x.id, label: x.name?.trim() || itemLabel(`x_${x.kind}`) })) },
   ];
 
   return (

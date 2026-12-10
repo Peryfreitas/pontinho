@@ -15,6 +15,7 @@ import { type Ctx, type RecipeDraft, bodyLayout, draft } from './parts/ctx';
 import { headRecipe, hairRecipe } from './parts/head';
 import { armLayout, armsRecipe, bodyRecipe, colourPlanRecipe, legLayout, legsRecipe } from './parts/body';
 import { accessoryRecipe, detailRecipe, garmentRecipe, headwearRecipe } from './parts/items';
+import { extraRecipe } from './parts/extras';
 import { estimate } from './estimate';
 import { type Issue, validateProject } from './validate';
 import { classicCounts } from './geometry';
@@ -51,13 +52,13 @@ function resolveDims(p: Project): Dims {
 
 interface Selection {
   head: boolean; hair: boolean; body: boolean; arms: boolean; legs: boolean;
-  garments: Set<string>; headwear: Set<string>; accessories: Set<string>; details: Set<string>;
+  garments: Set<string>; headwear: Set<string>; accessories: Set<string>; details: Set<string>; extras: Set<string>;
   entire: boolean;
 }
 
 function expand(p: Project): Selection {
   const ch = p.character;
-  const s: Selection = { head: false, hair: false, body: false, arms: false, legs: false, garments: new Set(), headwear: new Set(), accessories: new Set(), details: new Set(), entire: false };
+  const s: Selection = { head: false, hair: false, body: false, arms: false, legs: false, garments: new Set(), headwear: new Set(), accessories: new Set(), details: new Set(), extras: new Set(), entire: false };
   const all = <T extends { id: string }>(xs: T[], set: Set<string>, id?: string) => xs.forEach((x) => (!id || x.id === id) && set.add(x.id));
   for (const r of p.selection) {
     switch (r.kind) {
@@ -68,6 +69,7 @@ function expand(p: Project): Selection {
         all(ch.headwear, s.headwear);
         all(ch.accessories, s.accessories);
         all(ch.details, s.details);
+        all(ch.extras ?? [], s.extras);
         break;
       case 'head': case 'hair': case 'body': case 'arms': case 'legs':
         s[r.kind] = r.kind === 'hair' ? !!ch.hair : true;
@@ -76,6 +78,7 @@ function expand(p: Project): Selection {
       case 'headwear': all(ch.headwear, s.headwear, r.id); break;
       case 'accessory': all(ch.accessories, s.accessories, r.id); break;
       case 'detail': all(ch.details, s.details, r.id); break;
+      case 'extra': all(ch.extras ?? [], s.extras, r.id); break;
     }
   }
   return s;
@@ -91,6 +94,7 @@ function assemblyRecipe(c: Ctx, s: Selection, recipes: RecipeDraft[]): RecipeDra
   if (s.head && (s.body || c.fitMode === 'my_base')) notes.push(c.headSocket ? m('asm_head_socket') : m('asm_head_sew'));
   if (has('hair')) notes.push(m('asm_hair'));
   if (recipes.some((r) => r.kind === 'garment' || r.kind === 'headwear' || r.kind === 'accessory' || r.kind === 'detail')) notes.push(m('asm_items'));
+  if (recipes.some((r) => r.kind === 'extra')) notes.push(m('asm_extras'));
   if (c.dims.leg.standing && !c.forBaby && (s.legs || c.fitMode === 'my_base')) notes.push(m('asm_standing'));
   if (c.ch.notCrochet.length) notes.push(m('asm_not_crochet'));
   const placements = recipes.flatMap((r) => r.placements);
@@ -133,6 +137,7 @@ export function generate(p: Project): Output {
   }
   for (const hs of ch.headwear) if (s.headwear.has(hs.id)) drafts.push(headwearRecipe(c, hs));
   for (const as of ch.accessories) if (s.accessories.has(as.id)) drafts.push(accessoryRecipe(c, as));
+  for (const xs of ch.extras ?? []) if (s.extras.has(xs.id)) drafts.push(extraRecipe(c, xs));
   for (const ds of ch.details) if (s.details.has(ds.id)) drafts.push(detailRecipe(c, ds));
   const crocheted = drafts.filter((d) => d.kind !== 'colour_plan');
   if (s.entire || crocheted.length > 1) drafts.push(assemblyRecipe(c, s, drafts));

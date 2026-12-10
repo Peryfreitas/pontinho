@@ -90,6 +90,51 @@ export interface DetailSpec {
   on: 'front' | 'back' | 'front_and_back';
 }
 
+/**
+ * Extra parts: anatomy and props the fixed lists above don't have. Each kind is made with one of four
+ * generic shapes, so a new kind is a name and starting sizes, not a new generator:
+ * - tube: worked in rounds from the tip (point, rounded or flat) to the base, open to sew on or closed;
+ * - flat: worked in rows along an outline;
+ * - cord: a chain, a thin tube or a narrow band;
+ * - disc: a flat circle, or a beret that fits the head.
+ */
+export type ExtraKind =
+  | 'horn' | 'spike' | 'tail' | 'ear' | 'limb' | 'ponytail' | 'handle' | 'blade' | 'mallet'
+  | 'wing' | 'cape' | 'dewlap' | 'crown'
+  | 'whip' | 'nose_tube' | 'strap'
+  | 'beret' | 'shield' | 'patch';
+export type ExtraShape = 'tube' | 'flat' | 'cord' | 'disc';
+/** Where it goes: a place on the head or body, in the hand, or kept loose (made apart). */
+export type ExtraAt =
+  | 'head_top' | 'head_sides' | 'forehead' | 'head_back' | 'chin' | 'nose'
+  | 'back' | 'tail_spot' | 'sides' | 'chest' | 'shoulders'
+  | 'hand' | 'loose';
+export type ExtraOutline = 'leaf' | 'triangle' | 'oval' | 'fan' | 'strip';
+
+export interface ExtraSpec {
+  id: string;
+  kind: ExtraKind;
+  /** Her own name for it (a tentacle made as a tail); the kind's name otherwise. */
+  name?: string;
+  color: string;
+  /** Tip of a tube, last row of a flat piece, rim of a disc. */
+  accent?: string;
+  count: number;
+  /** Tube and cord: length · flat: how far it reaches from the edge it is sewn by · disc: diameter. */
+  lengthCm: number;
+  /** Tube: width at the base · flat: widest point · cord: thickness · disc: not used. */
+  widthCm: number;
+  /** Tube: width near the tip (0 = pointed). */
+  tipCm?: number;
+  curve?: 'none' | 'slight' | 'strong';
+  outline?: ExtraOutline;
+  /** Flat pieces: plain edge, or points along the last row (crown, scalloped wing). */
+  edge?: 'plain' | 'points';
+  /** Flat pieces, shields and patches: 2 = make each one twice and sew the two layers together. */
+  layers?: 1 | 2;
+  at: ExtraAt;
+}
+
 export interface CharacterSpec {
   id: string;
   name: Localized;
@@ -104,12 +149,14 @@ export interface CharacterSpec {
   headwear: HeadwearSpec[];
   accessories: AccessorySpec[];
   details: DetailSpec[];
+  /** Added later: characters saved before have none. */
+  extras?: ExtraSpec[];
   /** Parts she makes another way (clay, beads, wood…): listed, never crocheted. */
   notCrochet: Localized[];
 }
 
 export type BodyPartKind = 'head' | 'hair' | 'body' | 'arms' | 'legs';
-export type ItemKind = 'garment' | 'headwear' | 'accessory' | 'detail';
+export type ItemKind = 'garment' | 'headwear' | 'accessory' | 'detail' | 'extra';
 export type PartRequest =
   | { kind: 'entire' }
   | { kind: BodyPartKind }

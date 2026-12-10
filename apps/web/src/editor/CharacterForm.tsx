@@ -1,8 +1,10 @@
 /** The character's description, every field editable: filled from the picture, checked and changed by her. */
 import { createContext, useContext, useState, type ReactNode } from 'react';
-import type {
-  AccessorySpec, AccessoryType, CharacterSpec, DetailSpec, FaceSpec, GarmentSpec, GarmentType, HairSpec, HeadwearSpec,
-  HeadwearType, Lang, OutfitSpec, PaletteColor,
+import {
+  defaultExtra, EXTRA_KINDS, EXTRA_PLACES, EXTRA_SHAPE,
+  type AccessorySpec, type AccessoryType, type CharacterSpec, type DetailSpec, type ExtraKind, type ExtraOutline, type ExtraSpec,
+  type FaceSpec, type GarmentSpec, type GarmentType, type HairSpec, type HeadwearSpec, type HeadwearType, type Lang, type OutfitSpec,
+  type PaletteColor,
 } from '@pontinho/engine';
 import type { UIKey } from '../i18n';
 
@@ -123,6 +125,19 @@ function Num({ label, value, min, max, step, unit, onChange }: { label: string; 
   );
 }
 
+function Pick<V extends string>({ label, value, options, onChange }: { label: string; value: V; options: [V, string][]; onChange: (v: V) => void }) {
+  return (
+    <label className="frow">
+      <span className="cpick-label">{label}</span>
+      <select value={value} onChange={(e) => onChange(e.target.value as V)}>
+        {options.map(([v, l]) => (
+          <option key={v} value={v}>{l}</option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
 function Section({ title, children, open = false }: { title: string; children: ReactNode; open?: boolean }) {
   return (
     <details className="fsec" open={open}>
@@ -135,6 +150,10 @@ function Section({ title, children, open = false }: { title: string; children: R
 const GARMENTS: GarmentType[] = ['skirt', 'sleeve_caps', 'neck_roll', 'fur_cape'];
 const HEADWEAR: HeadwearType[] = ['headband', 'beanie', 'brim_hat', 'helmet'];
 const ACCESSORIES: AccessoryType[] = ['football', 'ring_earrings', 'fang_necklace', 'mask', 'hair_tie'];
+/** Tubes that can bend (a handle, a blade or a mallet head stays straight). */
+const CURVES: ExtraKind[] = ['horn', 'spike', 'tail', 'ear', 'limb', 'ponytail'];
+const OUTLINES: ExtraOutline[] = ['leaf', 'triangle', 'oval', 'fan', 'strip'];
+const OUTLINE_LABEL = { leaf: 'outlineLeaf', triangle: 'outlineTriangle', oval: 'outlineOval', fan: 'outlineFan', strip: 'outlineStrip' } as const;
 
 interface FormProps {
   character: CharacterSpec;
@@ -144,9 +163,11 @@ interface FormProps {
   t: T;
   /** Name of an item type, in her language (from the engine's recipe titles). */
   itemLabel: (type: string) => string;
+  /** The doll's height: extra parts start at sizes that suit it. */
+  heightCm?: number;
 }
 
-export function CharacterForm({ character: ch, palette, onChange, lang, t, itemLabel }: FormProps) {
+export function CharacterForm({ character: ch, palette, onChange, lang, t, itemLabel, heightCm = 25 }: FormProps) {
   const up = (p: Partial<CharacterSpec>) => onChange({ ...ch, ...p });
   const outfit = (p: Partial<OutfitSpec>) => up({ outfit: { ...ch.outfit, ...p } });
   const face = (p: Partial<FaceSpec>) => up({ face: { ...ch.face, ...p } });
@@ -167,6 +188,15 @@ export function CharacterForm({ character: ch, palette, onChange, lang, t, itemL
   const headwear = (h: HeadwearSpec) => up({ headwear: replace(ch.headwear, h) });
   const accessory = (a: AccessorySpec) => up({ accessories: replace(ch.accessories, a) });
   const detail = (d: DetailSpec) => up({ details: replace(ch.details, d) });
+  const extras = ch.extras ?? [];
+  const extra = (x: ExtraSpec) => up({ extras: replace(extras, x) });
+  /** Starting colour: skin for body parts, the hair colour for a ponytail, the top's colour for the rest. */
+  const extraColor = (k: ExtraKind) =>
+    k === 'ponytail' ? (ch.hair?.color ?? firstColor) : ['horn', 'spike', 'tail', 'ear', 'limb', 'dewlap'].includes(k) ? ch.outfit.skin : firstColor;
+  const H = heightCm;
+  const cm = (label: UIKey, value: number, min: number, max: number, set: (v: number) => void) => (
+    <Num label={t(label)} value={value} min={min} max={Math.max(max, value)} step={max > 10 ? 0.5 : 0.1} unit="cm" onChange={set} />
+  );
 
   const hairTech: 'none' | 'cap' | 'cap_ridged' | 'locs' | 'loop_fur' = !ch.hair
     ? 'none'
@@ -246,7 +276,7 @@ export function CharacterForm({ character: ch, palette, onChange, lang, t, itemL
         )}
       </Section>
 
-      <Section title={t('secItems')} open={ch.garments.length + ch.headwear.length + ch.accessories.length + ch.details.length > 0}>
+      <Section title={t('secItems')} open={ch.garments.length + ch.headwear.length + ch.accessories.length + ch.details.length + extras.length > 0}>
         {ch.garments.map((g) =>
           card(g.id, g.type === 'top' ? t('top') : itemLabel(g.type), () => up({ garments: ch.garments.filter((x) => x.id !== g.id) }), (
             <>
@@ -297,6 +327,49 @@ export function CharacterForm({ character: ch, palette, onChange, lang, t, itemL
             </>
           )),
         )}
+        {extras.map((x) => {
+          const shape = EXTRA_SHAPE[x.kind];
+          const kindName = itemLabel(`x_${x.kind}`);
+          return card(x.id, x.name?.trim() || kindName, () => up({ extras: extras.filter((y) => y.id !== x.id) }), (
+            <>
+              <label className="frow">
+                <span className="cpick-label">{t('extraName')}</span>
+                <input type="text" value={x.name ?? ''} placeholder={kindName} onChange={(e) => extra({ ...x, name: e.target.value || undefined })} />
+              </label>
+              {C('color', x.color, req((v) => extra({ ...x, color: v })))}
+              {C('accent', x.accent, (v) => extra({ ...x, accent: v }), true)}
+              <Num label={t('count')} value={x.count} min={1} max={8} step={1} onChange={(v) => extra({ ...x, count: v })} />
+              {x.kind !== 'beret' && <Pick label={t('where')} value={x.at} onChange={(v) => extra({ ...x, at: v })} options={EXTRA_PLACES.map((p) => [p, t(`at_${p}`)])} />}
+              {shape === 'tube' && (
+                <>
+                  {cm('lengthCm', x.lengthCm, 0.5, H, (v) => extra({ ...x, lengthCm: v }))}
+                  {cm('widthCm', x.widthCm, 0.3, 0.4 * H, (v) => extra({ ...x, widthCm: v }))}
+                  {x.kind !== 'handle' && x.kind !== 'mallet' && cm('tipCm', x.tipCm ?? 0, 0, 0.4 * H, (v) => extra({ ...x, tipCm: v }))}
+                  {CURVES.includes(x.kind) && <Seg label={t('curve')} value={x.curve ?? 'none'} onChange={(v) => extra({ ...x, curve: v })} options={[['none', t('curveNone')], ['slight', t('curveSlight')], ['strong', t('curveStrong')]]} />}
+                </>
+              )}
+              {shape === 'flat' && (
+                <>
+                  {cm('lengthCm', x.lengthCm, 0.5, H, (v) => extra({ ...x, lengthCm: v }))}
+                  {cm('widthCm', x.widthCm, 0.5, H, (v) => extra({ ...x, widthCm: v }))}
+                  <Pick label={t('outline')} value={x.outline ?? 'leaf'} onChange={(v) => extra({ ...x, outline: v })} options={OUTLINES.map((o) => [o, t(OUTLINE_LABEL[o])])} />
+                  <Seg label={t('edge')} value={x.edge ?? 'plain'} onChange={(v) => extra({ ...x, edge: v })} options={[['plain', t('edgePlain')], ['points', t('edgePoints')]]} />
+                </>
+              )}
+              {shape === 'cord' && (
+                <>
+                  {cm('lengthCm', x.lengthCm, 1, 2 * H, (v) => extra({ ...x, lengthCm: v }))}
+                  {x.kind !== 'nose_tube' && cm('thicknessCm', x.widthCm, 0.2, 3, (v) => extra({ ...x, widthCm: v }))}
+                </>
+              )}
+              {shape === 'disc' && cm('diameterCm', x.lengthCm, 1, x.kind === 'beret' ? 1.2 * H : H, (v) => extra({ ...x, lengthCm: v }))}
+              {(shape === 'flat' || x.kind === 'shield' || x.kind === 'patch') && (
+                <Seg label={t('layers')} value={String(x.layers ?? 1) as '1' | '2'} onChange={(v) => extra({ ...x, layers: v === '2' ? 2 : 1 })} options={[['1', t('layersOne')], ['2', t('layersTwo')]]} />
+              )}
+            </>
+          ));
+        })}
+        <p className="hint">{t('extrasHint')}</p>
         <select
           className="add"
           value=""
@@ -307,6 +380,7 @@ export function CharacterForm({ character: ch, palette, onChange, lang, t, itemL
             if (kind === 'h') up({ headwear: [...ch.headwear, { id: uid(type, ch.headwear), type: type as HeadwearType, color: firstColor, ...(type === 'brim_hat' ? { brim: 'wide' as const } : {}) }] });
             if (kind === 'a') up({ accessories: [...ch.accessories, { id: uid(type, ch.accessories), type: type as AccessoryType, color: firstColor, ...(type === 'football' ? { accent: 'white', heldIn: 'right_hand' as const } : {}) }] });
             if (kind === 'd') up({ details: [...ch.details, { id: uid('number', ch.details), type: 'number', value: '1', color: 'white', on: 'front_and_back' }] });
+            if (kind === 'x') up({ extras: [...extras, defaultExtra(type as ExtraKind, H, uid(type, extras), extraColor(type as ExtraKind))] });
           }}
         >
           <option value="">{t('add')}</option>
@@ -327,6 +401,11 @@ export function CharacterForm({ character: ch, palette, onChange, lang, t, itemL
           </optgroup>
           <optgroup label={t('details')}>
             <option value="d:number">{t('numberDetail')}</option>
+          </optgroup>
+          <optgroup label={t('extras')}>
+            {EXTRA_KINDS.map((k) => (
+              <option key={k} value={`x:${k}`}>{itemLabel(`x_${k}`)}</option>
+            ))}
           </optgroup>
         </select>
       </Section>

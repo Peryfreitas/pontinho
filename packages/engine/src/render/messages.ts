@@ -413,6 +413,130 @@ export const MESSAGES: Record<string, Entry> = {
     (p) => `Wavy lines: surface slip stitches with ${p.color}, side to side, above and below the eyes.`,
   ),
 
+  // ── Extra parts ────────────────────────────────────────────────────────────────────────────
+  x_horn: e(() => 'Chifre', () => 'Horn'),
+  x_spike: e(() => 'Espinho', () => 'Spike'),
+  x_tail: e(() => 'Cauda', () => 'Tail'),
+  x_ear: e(() => 'Orelha de bicho', () => 'Animal ear'),
+  x_limb: e(() => 'Braço ou perna extra', () => 'Extra limb'),
+  x_ponytail: e(() => 'Rabo de cavalo', () => 'Ponytail'),
+  x_handle: e(() => 'Cabo', () => 'Handle'),
+  x_blade: e(() => 'Lâmina', () => 'Blade'),
+  x_mallet: e(() => 'Cabeça de martelo', () => 'Mallet head'),
+  x_wing: e(() => 'Asa', () => 'Wing'),
+  x_cape: e(() => 'Capa', () => 'Cape'),
+  x_dewlap: e(() => 'Papada', () => 'Dewlap'),
+  x_crown: e(() => 'Tiara', () => 'Tiara'),
+  x_whip: e(() => 'Chicote', () => 'Whip'),
+  x_nose_tube: e(() => 'Tubo no nariz', () => 'Nose tube'),
+  x_strap: e(() => 'Alça', () => 'Strap'),
+  x_beret: e(() => 'Boina', () => 'Beret'),
+  x_shield: e(() => 'Escudo', () => 'Shield'),
+  x_patch: e(() => 'Aplique redondo', () => 'Round patch'),
+  x_named: e((p) => p.name, (p) => p.name),
+  x_what_n: e((p) => `${p.what} (${p.n})`, (p) => `${p.what} (${p.n})`),
+  x_size_tube: e((p) => `Tamanho: ~${p.l} cm de comprimento, ~${p.w} cm de largura na parte mais larga.`, (p) => `Size: ~${p.l} cm long, ~${p.w} cm across at the widest.`),
+  x_size_flat: e((p) => `Tamanho: ~${p.l} cm de altura e ~${p.w} cm de largura.`, (p) => `Size: ~${p.l} cm tall and ~${p.w} cm wide.`),
+  x_size_cord: e((p) => `Comprimento: ~${p.l} cm.`, (p) => `Length: ~${p.l} cm.`),
+  x_size_disc: e((p) => `Diâmetro: ~${p.d} cm.`, (p) => `Diameter: ~${p.d} cm.`),
+  x_curve_how: e(
+    () => 'Para curvar a peça, os aumentos ficam na primeira metade da volta (o lado de fora da curva) e a diminuição na segunda metade (o lado de dentro). Mantenha o marcador sempre do mesmo lado.',
+    () => 'To bend the piece, the increases sit on the first half of the round (the outside of the curve) and the decrease on the second half (the inside). Keep the marker on the same side throughout.',
+  ),
+  x_core_rod_now: e(
+    () => 'Agora coloque dentro o palito ou o canudo, cortado no tamanho, e encha em volta dele.',
+    () => 'Now slide in the skewer or straw, cut to size, and stuff around it.',
+  ),
+  x_core_card_now: e(
+    () => 'Antes de fechar, coloque dentro um pedaço de EVA ou papelão firme cortado no formato, para a lâmina ficar reta.',
+    () => 'Before closing, slip in a piece of craft foam or stiff card cut to shape, so the blade stays straight.',
+  ),
+  x_baby_no_core: e(
+    () => 'Para bebês: sem palito, arame nem papelão dentro; encha bem firme.',
+    () => 'For babies: no skewer, wire or card inside; stuff it firmly instead.',
+  ),
+  x_ear_shape: e(
+    () => 'Aperte um pouco a base ao costurar, para a orelha ficar em pé.',
+    () => 'Pinch the base a little as you sew it on, so the ear stands up.',
+  ),
+  x_two_layers: e(
+    () => 'As peças saem em pares: junte cada par, avesso com avesso, e faça pb em volta pegando as duas camadas.',
+    () => 'The pieces come in pairs: hold each pair wrong sides together and sc around the edge through both layers.',
+  ),
+  x_keep_flat: e(() => 'Mantenha reto; não encha.', () => 'Keep it flat; don’t stuff.'),
+  x_points_too_small: e(
+    () => 'A peça ficou estreita demais para as pontas: aumente a largura ou borde as pontas.',
+    () => 'The piece is too narrow for points: make it wider or embroider the points.',
+  ),
+  x_whip_wire: e(
+    () => 'A partir da carreira 3, vá colocando um limpador de cachimbo dentro do tubo, para poder dobrar o chicote.',
+    () => 'From round 3, feed a pipe cleaner into the tube as you go, so the whip can be posed.',
+  ),
+  x_strap_how: e(
+    () => 'Passe a alça de um ombro até o lado oposto da cintura e costure as pontas.',
+    () => 'Run the strap from one shoulder to the opposite hip and sew the ends.',
+  ),
+  x_beret_wear: e(
+    () => 'Vista a boina inclinada para um lado e prenda com alguns pontos.',
+    () => 'Put the beret on tilted to one side and tack it with a few stitches.',
+  ),
+  extra_x_rod: e((p) => `Palito de churrasco sem ponta ou canudo de ~${p.cm} cm`, (p) => `Blunt wooden skewer or straw, ~${p.cm} cm`),
+  extra_x_card: e(() => 'EVA ou papelão firme para a lâmina', () => 'Craft foam or stiff card for the blade'),
+  extra_x_pipe: e((p) => `Limpador de cachimbo (arame encapado) de ~${p.cm} cm`, (p) => `Pipe cleaner, ~${p.cm} cm`),
+  connect_beret: e(
+    (p) => `Barra de ${p.band} pontos para uma cabeça de ${p.head} (folga para o cabelo).`,
+    (p) => `Band of ${p.band} stitches for a head of ${p.head} (room for the hair).`,
+  ),
+  connect_x_on_handle: e(
+    () => 'Costure na ponta do cabo (o cabo é outra peça extra).',
+    () => 'Sewn onto the end of the handle (add the handle as another extra part).',
+  ),
+  connect_x_sewn: e((p) => `Costure na peça “${p.piece}”.`, (p) => `Sewn onto the ${p.piece.toLowerCase()}.`),
+  connect_x_held: e(() => 'Costure na mão.', () => 'Sewn to the hand.'),
+  // `g` is the grammatical gender of the part's name in Portuguese (f / m).
+  how_x_head_top: e(
+    (p) => (p.n === '1' ? 'no alto da cabeça, no centro' : p.n === '2' ? `${p.g === 'f' ? 'uma' : 'um'} de cada lado do alto da cabeça, cerca de ${p.gap} pontos entre ${p.g === 'f' ? 'elas' : 'eles'}` : `espaçad${p.g === 'f' ? 'as' : 'os'} igualmente no alto da cabeça`),
+    (p) => (p.n === '1' ? 'top of the head, centred' : p.n === '2' ? `one each side of the top of the head, about ${p.gap} stitches apart` : 'evenly spaced over the top of the head'),
+  ),
+  how_x_head_sides: e(
+    (p) => (p.n === '1' ? 'na lateral da cabeça, na altura dos olhos' : p.n === '2' ? `${p.g === 'f' ? 'uma' : 'um'} de cada lado da cabeça, na altura dos olhos` : 'metade de cada lado da cabeça, na altura dos olhos'),
+    (p) => (p.n === '1' ? 'side of the head, level with the eyes' : p.n === '2' ? 'one on each side of the head, level with the eyes' : 'half on each side of the head, level with the eyes'),
+  ),
+  how_x_forehead: e(
+    (p) => (p.n === '1' ? 'no centro da testa, acima dos olhos' : 'lado a lado no centro da testa, acima dos olhos'),
+    (p) => (p.n === '1' ? 'centre of the forehead, above the eyes' : 'side by side at the centre of the forehead, above the eyes'),
+  ),
+  how_x_head_back: e(
+    (p) => (p.n === '1' ? 'na parte de trás da cabeça, no centro' : 'lado a lado na parte de trás da cabeça'),
+    (p) => (p.n === '1' ? 'back of the head, centred' : 'side by side at the back of the head'),
+  ),
+  how_x_chin: e(
+    (p) => (p.n === '1' ? 'embaixo do queixo, no centro' : 'lado a lado embaixo do queixo'),
+    (p) => (p.n === '1' ? 'under the chin, centred' : 'side by side under the chin'),
+  ),
+  how_x_nose: e(
+    () => 'saindo do nariz e passando por baixo do olho até a lateral da cabeça',
+    () => 'from the nose, under the eye, to the side of the head',
+  ),
+  how_x_back: e(
+    (p) => (p.n === '1' ? 'nas costas, no centro' : p.n === '2' ? `nas costas, ${p.g === 'f' ? 'uma' : 'um'} de cada lado da coluna` : 'em fila no meio das costas, de cima para baixo'),
+    (p) => (p.n === '1' ? 'centre of the back' : p.n === '2' ? 'on the back, one each side of the spine' : 'in a line down the middle of the back'),
+  ),
+  how_x_tail_spot: e(
+    (p) => (p.n === '1' ? 'nas costas, logo acima das pernas, no centro' : 'lado a lado nas costas, logo acima das pernas'),
+    (p) => (p.n === '1' ? 'on the back just above the legs, centred' : 'side by side on the back, just above the legs'),
+  ),
+  how_x_sides: e(
+    (p) => (p.n === '1' ? 'na lateral do corpo' : p.n === '2' ? `${p.g === 'f' ? 'uma' : 'um'} de cada lado do corpo` : p.g === 'f' ? 'metade de cada lado do corpo, uma acima da outra' : 'metade de cada lado do corpo, um acima do outro'),
+    (p) => (p.n === '1' ? 'on the side of the body' : p.n === '2' ? 'one on each side of the body' : 'half on each side of the body, one above the other'),
+  ),
+  how_x_chest: e(
+    (p) => (p.n === '1' ? 'na frente do corpo, no centro' : `espalhad${p.g === 'f' ? 'as' : 'os'} na frente do corpo`),
+    (p) => (p.n === '1' ? 'front of the body, centred' : 'spread over the front of the body'),
+  ),
+  how_x_shoulders: e(() => 'sobre os ombros, junto ao pescoço', () => 'over the shoulders, close to the neck'),
+  how_x_hand: e(() => 'na mão: costure passando a agulha pela mão', () => 'in the hand: sew it on through the hand'),
+
   // ── Details ────────────────────────────────────────────────────────────────────────────────
   side_front: e(() => 'frente', () => 'front'),
   side_back: e(() => 'costas', () => 'back'),
@@ -444,6 +568,10 @@ export const MESSAGES: Record<string, Entry> = {
   asm_head_sew: e(() => 'Costure a cabeça no topo do corpo.', () => 'Sew the head onto the top of the body.'),
   asm_hair: e(() => 'Coloque o cabelo depois do rosto pronto.', () => 'Add the hair once the face is finished.'),
   asm_items: e(() => 'Depois, roupas, acessórios e detalhes, nas posições abaixo.', () => 'Then the clothes, accessories and details, at the positions below.'),
+  asm_extras: e(
+    () => 'Costure as peças extras nas posições abaixo; as que vão na ponta de um cabo, no cabo antes.',
+    () => 'Sew on the extra parts at the positions below; anything that goes on the end of a handle goes on the handle first.',
+  ),
   asm_standing: e(
     () => 'Para uma base de exposição: atravesse uma vareta de ~3 mm por uma perna até a base.',
     () => 'For a display base: run a ~3 mm rod up through one leg into the base.',

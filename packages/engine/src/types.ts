@@ -78,7 +78,7 @@ export interface Piece {
 // ─── Recipes ────────────────────────────────────────────────────────────────────────────────────
 export type PartKind =
   | 'head' | 'hair' | 'body' | 'arms' | 'legs' | 'garment' | 'headwear'
-  | 'accessory' | 'detail' | 'colour_plan' | 'assembly' | 'cover';
+  | 'accessory' | 'detail' | 'extra' | 'colour_plan' | 'assembly' | 'cover';
 
 export interface Placement {
   /** What is placed (rendered). */

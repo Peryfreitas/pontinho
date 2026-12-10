@@ -80,6 +80,13 @@ export function validateProject(pieces: Piece[], placements: Placement[], ref: R
     if (crown - headMax !== 6 && crown - headMax !== 12) err('hat', `crown ${crown} does not fit a head of ${headMax} (+6, or +12 over hair)`);
   }
 
+  // A beret's band sits on the head like a hat's crown: head + 6 (+ 6 more over a crocheted wig).
+  for (const p of pieces) {
+    if (!p.id.startsWith('beret_') || headMax === undefined) continue;
+    const band = p.rows[p.rows.length - 1].count;
+    if (band - headMax !== 6 && band - headMax !== 12) err(p.id, `band ${band} does not fit a head of ${headMax} (+6, or +12 over hair)`);
+  }
+
   // Pieces worked into the free loops of a BLO round.
   for (const p of pieces) {
     if (p.start.type !== 'from_rail') continue;
