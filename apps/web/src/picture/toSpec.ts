@@ -1,5 +1,5 @@
 /** From the picture's analysis to a first character description, which she then checks and edits. */
-import type { BodyPlan, CharacterSpec, GarmentSpec, ObjectSpec, PaletteColor, Stripe } from '@pontinho/engine';
+import type { BodyPlan, CharacterSpec, FreePiece, FreeShape, GarmentSpec, ObjectSpec, PaletteColor, Stripe } from '@pontinho/engine';
 import { bodyWidthByColour, colours, dominant, faceEnd, flare, guessRoles, hairBelowNeck, measure, shapeClues, solidPixels, suggestProportions, type Img, type Mask, type Measures, type Role, type Swatch } from './analyze';
 import { picturePalette } from './colorNames';
 
@@ -484,6 +484,141 @@ export function objectFromAnalysis(a: Analysis, plan: 'flat_piece' | 'band' | 'c
 }
 
 /**
+ * The free body from the picture: its outline cut into pieces stacked from the bottom up, where the colour changes
+ * (a cactus in its pot) or the outline narrows to a waist (a snowman's two balls); each piece's shape from its widths
+ * down the middle (side parts such as arms are left for her to tap). The whole is 15 cm tall; she sets the sizes.
+ * - narrowing to a point at the top: a cone; straight ends: a cylinder at the bottom (open when a piece sits in it), a
+ *   tube above; rounded ends: a cushion, a ball or an egg, by how tall it is for its width.
+ */
+export function freeFromAnalysis(a: Analysis): FreePiece[] {
+  const w = a.width;
+  const { top: T, bottom: B, left: L, right: R } = a.measures;
+  const H = B - T + 1;
+  const solid = solidOf(a);
+  const on = (x: number, y: number) => a.index[y * w + x] !== 255;
+  let mid = Math.round((L + R) / 2), most = -1;
+  for (let x = Math.round(L + (R - L) / 3); x <= Math.round(R - (R - L) / 3); x++) {
+    let n = 0;
+    for (let y = T; y <= B; y++) n += on(x, y) ? 1 : 0;
+    if (n > most) (most = n), (mid = x);
+  }
+  // Each row: the run through the middle column, its width and its colour (across its middle).
+  const width: number[] = [];
+  const colour: (number | undefined)[] = [];
+  for (let y = T; y <= B; y++) {
+    if (!on(mid, y)) {
+      width.push(0);
+      colour.push(undefined);
+      continue;
+    }
+    let x0 = mid, x1 = mid;
+    while (x0 > L && on(x0 - 1, y)) x0--;
+    while (x1 < R && on(x1 + 1, y)) x1++;
+    width.push(x1 - x0 + 1);
+    const inset = Math.round(0.15 * (x1 - x0));
+    colour.push(dominant(a.index, w, a.index.length / w, x0 + inset, x1 - inset, y, y, [], solid)?.i);
+  }
+  // Colour bands. A colour change is a new piece only where the outline also steps in or out (a cactus in a wider
+  // pot); where it carries on, it is a colour band of the same piece (a beanie's cuff, a shaded side). Small pieces
+  // join a neighbour.
+  type Band = { at: number; end: number; runs: Run[] };
+  const median = (v: number[]) => [...v].sort((p, q) => p - q)[Math.floor(v.length / 2)] ?? 0;
+  const around = (from: number, to: number) => median(width.slice(Math.max(0, from), Math.max(from + 1, to)).filter((x) => x > 0));
+  const runsAll = tidy(rawRuns(colour), (i) => a.swatches[i].lab);
+  let bands: Band[] = [];
+  // Widths a little away from the change on each side: a piece in front of another (a plant over its pot's rim) moves
+  // the colour change off the step in the outline.
+  const k = Math.max(3, Math.round(0.03 * H));
+  for (const r of runsAll) {
+    const last = bands[bands.length - 1];
+    const before = last ? around(Math.max(last.at, r.at - 4 * k), Math.max(last.at + 1, r.at - k)) : 0;
+    const after = around(Math.min(r.at + k, r.end - 1), Math.min(r.at + 4 * k, r.end));
+    if (last && Math.abs(after - before) < 0.15 * Math.max(before, after)) bands[bands.length - 1] = { ...last, end: r.end, runs: [...last.runs, r] };
+    else bands.push({ at: r.at, end: r.end, runs: [r] });
+  }
+  // A small piece joins the bigger neighbour it touches; one that touches neither (a sliver across a gap) is dropped.
+  const rowsOn = (b: Band) => width.slice(b.at, b.end).filter((x) => x > 0).length;
+  const small = (b: Band) => rowsOn(b) < 0.12 * H;
+  const touch = (x: Band, y: Band) => Math.min(Math.abs(y.at - x.end), Math.abs(x.at - y.end)) < 3;
+  const joinSmall = () => {
+    while (bands.length > 1 && bands.some(small)) {
+      const k = bands.findIndex(small);
+      const near = [k - 1, k + 1].filter((j) => j >= 0 && j < bands.length && touch(bands[k], bands[j]));
+      if (!near.length) {
+        bands.splice(k, 1);
+        continue;
+      }
+      const into = near.sort((x, y) => rowsOn(bands[y]) - rowsOn(bands[x]))[0];
+      const [lo, hi] = [Math.min(k, into), Math.max(k, into)];
+      bands.splice(lo, 2, { at: bands[lo].at, end: bands[hi].end, runs: [...bands[lo].runs, ...bands[hi].runs] });
+    }
+  };
+  joinSmall();
+  // Waists: a piece splits where its outline narrows to under 60 % of its usual width above and below (median, so an
+  // arm out of the side doesn't count).
+  const split = (b: Band): Band[] => {
+    let best = -1, narrow = Infinity;
+    for (let k = b.at + Math.ceil(0.12 * H); k < b.end - Math.ceil(0.12 * H); k++) {
+      if (width[k] < 0.6 * Math.min(around(b.at, k), around(k, b.end)) && width[k] < narrow) (narrow = width[k]), (best = k);
+    }
+    if (best < 0) return [b];
+    const cut = (r: Run, lo: number, hi: number): Run | null => {
+      const at = Math.max(r.at, lo), end = Math.min(r.end, hi);
+      return end > at ? { ...r, at, end, n: Math.round((r.n * (end - at)) / Math.max(1, r.end - r.at)) } : null;
+    };
+    const part = (lo: number, hi: number): Band => ({ at: lo, end: hi, runs: b.runs.map((r) => cut(r, lo, hi)).filter((r): r is Run => !!r && r.n > 0) });
+    return [...split(part(b.at, best)), ...split(part(best, b.end))];
+  };
+  bands = bands.flatMap(split);
+  joinSmall();
+  bands = bands.slice(0, 4);
+  const cm = (px: number) => Math.max(1, Math.round((15 * px) / H * 2) / 2);
+  /** A piece's colour bands: one colour each, slivers (under 6 % of it) joined to the bigger neighbour. */
+  const bandsOf = (rs: Run[]): Stripe[] => {
+    let out = rs.map((r) => ({ i: r.i, n: r.n }));
+    const total = out.reduce((t, r) => t + r.n, 0);
+    for (;;) {
+      out = out.reduce<{ i: number; n: number }[]>((acc, r) => (acc.length && acc[acc.length - 1].i === r.i ? (acc[acc.length - 1].n += r.n, acc) : [...acc, { ...r }]), []);
+      const k = out.findIndex((r) => r.n < 0.06 * total);
+      if (k < 0 || out.length === 1) break;
+      const into = k === 0 ? 1 : k === out.length - 1 ? k - 1 : out[k - 1].n >= out[k + 1].n ? k - 1 : k + 1;
+      out[into].n += out[k].n;
+      out.splice(k, 1);
+    }
+    return out.map((r) => ({ color: a.palette[r.i].id, share: r.n }));
+  };
+  const pieces = bands.map((b, k) => {
+    const ws = width.slice(b.at, b.end).filter((x) => x > 0);
+    const n = ws.length;
+    const edge = Math.max(1, Math.round(0.15 * n));
+    // Its widest, leaving out the few rows widened by a part on its side (an arm, a handle).
+    const wTop = median(ws.slice(0, edge)), wBot = median(ws.slice(n - edge)), wMid = median(ws), wMax = [...ws].sort((p, q) => p - q)[Math.floor(0.85 * (n - 1))];
+    const h = n;
+    const last = k === bands.length - 1;
+    let shape: FreeShape;
+    if (wTop < 0.45 * wBot && wMid < 0.8 * wBot) shape = 'cone';
+    else if (Math.min(wTop, wBot) >= 0.8 * wMid) shape = last ? 'cylinder' : 'tube';
+    else shape = h < 0.6 * wMax ? 'cushion' : h <= 1.2 * wMax ? 'ball' : 'egg';
+    const widthCm = cm(shape === 'cylinder' ? wBot : shape === 'cone' ? wBot : wMax);
+    const top = shape === 'cylinder' && Math.abs(wTop / Math.max(1, wBot) - 1) > 0.1 ? { topCm: cm(wTop) } : {};
+    return {
+      id: `p${bands.length - k}`,
+      shape,
+      widthCm,
+      lengthCm: shape === 'ball' ? widthCm : cm(h),
+      ...top,
+      // Its colour bands from the top down; a cylinder's from the bottom up.
+      stripes: bandsOf(shape === 'cylinder' ? [...b.runs].reverse() : b.runs),
+      count: 1,
+      ...(shape === 'cylinder' && bands.length > 1 ? { open: true } : {}),
+    } as FreePiece;
+  });
+  // Stacked from the bottom up: each piece on the one below it; the eyes on the top one.
+  const up = pieces.reverse();
+  return up.map((p, k) => ({ ...p, ...(k > 0 ? { on: up[k - 1].id, at: 'top' as const } : {}), ...(k === up.length - 1 ? { eyes: true } : {}) }));
+}
+
+/**
  * First draft of the character: the parts the picture shows, in its colours; everything else plain. The body plan
  * says how to read it, in bands of the character's height (shares from the top):
  * - round body: the face is its top, its coat the lower half of the ball and its feet the bottom;
@@ -493,9 +628,10 @@ export function objectFromAnalysis(a: Analysis, plan: 'flat_piece' | 'band' | 'c
 export function specFromAnalysis(a: Analysis, heightCm: number, name: { pt: string; en: string }, plan: BodyPlan = 'chibi_standing'): CharacterSpec {
   const id = (role: Role) => (a.roles[role] !== undefined ? a.palette[a.roles[role]!].id : undefined);
   const skin = id('skin') ?? 'skin_light';
-  if (plan === 'flat_piece' || plan === 'band' || plan === 'container') {
-    const object = objectFromAnalysis(a, plan);
-    const first = object.stripes[0]?.color ?? skin;
+  if (plan === 'flat_piece' || plan === 'band' || plan === 'container' || plan === 'free') {
+    const object = plan === 'free' ? undefined : objectFromAnalysis(a, plan);
+    const pieces = plan === 'free' ? freeFromAnalysis(a) : undefined;
+    const first = (object ? object.stripes[0]?.color : pieces?.[0]?.stripes[0]?.color) ?? skin;
     return {
       id: `picture-${Date.now().toString(36)}`,
       name,
@@ -509,7 +645,8 @@ export function specFromAnalysis(a: Analysis, heightCm: number, name: { pt: stri
       accessories: [],
       details: [],
       notCrochet: [],
-      object,
+      ...(object ? { object } : {}),
+      ...(pieces ? { pieces } : {}),
     };
   }
   if (plan === 'round_feet') {

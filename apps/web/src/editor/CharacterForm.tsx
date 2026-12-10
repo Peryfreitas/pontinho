@@ -1,7 +1,8 @@
 /** The character's description, every field editable: filled from the picture, checked and changed by her. */
 import { createContext, useContext, useState, type ReactNode } from 'react';
 import {
-  BODY_PLANS, defaultExtra, defaultObject, EXTRA_KINDS, EXTRA_PLACES, EXTRA_SHAPE, OBJECT_PLANS,
+  BODY_PLANS, defaultExtra, defaultFree, defaultFreePiece, defaultObject, EXTRA_KINDS, EXTRA_PLACES, EXTRA_SHAPE, extraSpot, extraTarget,
+  FREE_PLACES, FREE_SHAPES, freePieces, OBJECT_PLANS, type FreePiece, type FreeShape,
   type AccessorySpec, type AccessoryType, type BodyPlan, type CharacterSpec, type DetailSpec, type ExtraKind, type ExtraOutline, type ExtraSpec,
   type FaceSpec, type GarmentSpec, type GarmentType, type HairSpec, type HeadwearSpec, type HeadwearType, type Lang, type ObjectSpec,
   type OutfitSpec, type PaletteColor, type Stripe,
@@ -231,25 +232,80 @@ export function CharacterForm({ character: ch, palette, onChange, lang, t, itemL
   const isBox = ch.template === 'container';
   const obj: ObjectSpec = ch.object ?? defaultObject(ch.template, firstColor);
   const object = (p: Partial<ObjectSpec>) => up({ object: { ...obj, ...p } });
+  const isFree = ch.template === 'free';
+  /** Objects and the free body: no clothes, headwear, accessories or numbers. */
+  const bare = isObject || isFree;
+  const pieces = isFree ? freePieces(ch.pieces, firstColor) : [];
+  const setPieces = (ps: FreePiece[]) => up({ pieces: ps });
+  const piece = (p: FreePiece) => setPieces(pieces.map((q) => (q.id === p.id ? p : q)));
+  // As the recipe calls it: her name, or the shape's, numbered when two unnamed pieces share a shape.
+  const pieceName = (p: FreePiece) => {
+    if (p.name?.trim()) return p.name.trim();
+    const same = pieces.filter((q) => q.shape === p.shape && !q.name?.trim());
+    return same.length > 1 ? `${t(`short_${p.shape}`)} ${same.indexOf(p) + 1}` : t(`short_${p.shape}`);
+  };
+  const newPieceId = () => {
+    let i = pieces.length + 1;
+    while (pieces.some((p) => p.id === `p${i}`)) i++;
+    return `p${i}`;
+  };
+  const setShape = (p: FreePiece, shape: FreeShape) => {
+    const d = defaultFreePiece(shape, p.id, firstColor);
+    piece({ ...p, shape, widthCm: d.widthCm, lengthCm: d.lengthCm, topCm: undefined });
+  };
   const setPlan = (v: BodyPlan) => {
+    if (v === 'free') return up({ template: v, pieces: ch.pieces?.length ? ch.pieces : defaultFree(firstColor) });
     if (!OBJECT_PLANS.includes(v)) return up({ template: v });
     // A new object keeps the colours she already chose; its sizes start at the plan's own.
     const keep = ch.object && OBJECT_PLANS.includes(ch.template) ? { stripes: ch.object.stripes, ...(ch.object.edge ? { edge: ch.object.edge } : {}) } : {};
     up({ template: v, object: ch.object && ch.template === v ? ch.object : { ...defaultObject(v, firstColor), ...keep } });
   };
-  const stripeTotal = obj.stripes.reduce((a, s) => a + s.share, 0) || 1;
-  const stripe = (i: number, s: Stripe | null) => object({ stripes: s ? obj.stripes.map((x, j) => (j === i ? s : x)) : obj.stripes.filter((_, j) => j !== i) });
   const hintKey: UIKey = isBox ? 'objStripesHint_container' : isBand ? 'objStripesHint_band' : obj.shape === 'rect' ? 'objStripesHint_rect' : 'objStripesHint_round';
 
-  const card = (key: string, title: string, onRemove: () => void, body: ReactNode) => (
+  const card = (key: string, title: string, onRemove: (() => void) | null, body: ReactNode) => (
     <div className="icard" key={key}>
       <div className="icard-head">
         <strong>{title}</strong>
-        <button type="button" className="link" onClick={onRemove}>{t('remove')}</button>
+        {onRemove && <button type="button" className="link" onClick={onRemove}>{t('remove')}</button>}
       </div>
       {body}
     </div>
   );
+  /** Colour bands: a colour and its share of the rows each, and a button to add one. */
+  const stripesUI = (list: Stripe[], set: (l: Stripe[]) => void) => {
+    const total = list.reduce((a, s) => a + s.share, 0) || 1;
+    const one = (i: number, s: Stripe | null) => set(s ? list.map((x, j) => (j === i ? s : x)) : list.filter((_, j) => j !== i));
+    return (
+      <>
+        {list.map((s, i) => (
+          <div className="icard" key={i}>
+            <div className="icard-head">
+              <strong>{t('stripeN', { n: i + 1 })}</strong>
+              {list.length > 1 && <button type="button" className="link" onClick={() => one(i, null)}>{t('remove')}</button>}
+            </div>
+            <ColorPick label={t('color')} value={s.color} onChange={(v) => v && one(i, { ...s, color: v })} palette={palette} lang={lang} t={t} />
+            {list.length > 1 && (
+              <label className="frow num">
+                <span className="cpick-label">
+                  {t('stripeShare')}: <output>{Math.round((s.share / total) * 100)}%</output>
+                </span>
+                <input type="range" min={1} max={100} step={1} value={Math.min(100, Math.max(1, Math.round(s.share)))} onChange={(e) => one(i, { ...s, share: Number(e.target.value) })} />
+              </label>
+            )}
+          </div>
+        ))}
+        {list.length < 8 && (
+          <button
+            type="button"
+            className="link"
+            onClick={() => set([...list.map((s) => ({ ...s, share: Math.max(1, Math.round((s.share / total) * 100)) })), { color: list.at(-1)?.color ?? firstColor, share: Math.max(1, Math.round(100 / Math.max(1, list.length))) }])}
+          >
+            + {t('addStripe')}
+          </button>
+        )}
+      </>
+    );
+  };
 
   return (
     <div className="cform">
@@ -302,32 +358,7 @@ export function CharacterForm({ character: ch, palette, onChange, lang, t, itemL
             </>
           )}
           <p className="hint"><b>{t('objStripes')}:</b> {t(hintKey)}</p>
-          {obj.stripes.map((s, i) => (
-            <div className="icard" key={i}>
-              <div className="icard-head">
-                <strong>{t('stripeN', { n: i + 1 })}</strong>
-                {obj.stripes.length > 1 && <button type="button" className="link" onClick={() => stripe(i, null)}>{t('remove')}</button>}
-              </div>
-              <ColorPick label={t('color')} value={s.color} onChange={(v) => v && stripe(i, { ...s, color: v })} palette={palette} lang={lang} t={t} />
-              {obj.stripes.length > 1 && (
-                <label className="frow num">
-                  <span className="cpick-label">
-                    {t('stripeShare')}: <output>{Math.round((s.share / stripeTotal) * 100)}%</output>
-                  </span>
-                  <input type="range" min={1} max={100} step={1} value={Math.min(100, Math.max(1, Math.round(s.share)))} onChange={(e) => stripe(i, { ...s, share: Number(e.target.value) })} />
-                </label>
-              )}
-            </div>
-          ))}
-          {obj.stripes.length < 8 && (
-            <button
-              type="button"
-              className="link"
-              onClick={() => object({ stripes: [...obj.stripes.map((s) => ({ ...s, share: Math.max(1, Math.round((s.share / stripeTotal) * 100)) })), { color: obj.stripes.at(-1)?.color ?? firstColor, share: Math.max(1, Math.round(100 / obj.stripes.length)) }] })}
-            >
-              + {t('addStripe')}
-            </button>
-          )}
+          {stripesUI(obj.stripes, (stripes) => object({ stripes }))}
           <ColorPick label={t('objEdge')} value={obj.edge} onChange={(v) => object({ edge: v })} palette={palette} lang={lang} t={t} allowNone />
           {!isBand && !isBox && obj.shape === 'rect' && (
             <>
@@ -343,7 +374,62 @@ export function CharacterForm({ character: ch, palette, onChange, lang, t, itemL
         </Section>
       )}
 
-      {!isObject && (<>
+      {isFree && (
+        <Section title={t('secFree')} open>
+          <p className="hint">{t('freeHint')}</p>
+          {pieces.map((p, i) => card(p.id, pieceName(p), pieces.length > 1 ? () => setPieces(pieces.filter((q) => q.id !== p.id)) : null, (
+            <>
+              <label className="frow">
+                <span className="cpick-label">{t('extraName')}</span>
+                <input type="text" value={p.name ?? ''} placeholder={t(`short_${p.shape}`)} onChange={(e) => piece({ ...p, name: e.target.value || undefined })} />
+              </label>
+              <Pick label={t('freeShape')} value={p.shape} onChange={(v) => setShape(p, v)} options={FREE_SHAPES.map((s) => [s, t(`shape_${s}`)])} />
+              {p.shape === 'ball' && cm('freeDiameter', p.widthCm, 1, 40, (v) => piece({ ...p, widthCm: v, lengthCm: v }))}
+              {p.shape === 'cushion' && (
+                <>
+                  {cm('freeDiameter', p.widthCm, 1, 40, (v) => piece({ ...p, widthCm: v }))}
+                  {cm('freeThickness', p.lengthCm, 0.5, 20, (v) => piece({ ...p, lengthCm: v }))}
+                </>
+              )}
+              {(p.shape === 'egg' || p.shape === 'tube' || p.shape === 'cone') && (
+                <>
+                  {cm('freeWidth', p.widthCm, 0.5, 40, (v) => piece({ ...p, widthCm: v }))}
+                  {cm('freeLength', p.lengthCm, 0.5, 60, (v) => piece({ ...p, lengthCm: v }))}
+                </>
+              )}
+              {p.shape === 'cylinder' && (
+                <>
+                  {cm('objBaseDiameter', p.widthCm, 1, 40, (v) => piece({ ...p, widthCm: v }))}
+                  {cm('objHeight', p.lengthCm, 0.5, 40, (v) => piece({ ...p, lengthCm: v }))}
+                  {cm('objTopDiameter', p.topCm ?? p.widthCm, 1, 60, (v) => piece({ ...p, topCm: v === p.widthCm ? undefined : v }))}
+                </>
+              )}
+              <Num label={t('count')} value={p.count} min={1} max={12} step={1} onChange={(v) => piece({ ...p, count: v })} />
+              {i > 0 && (
+                <>
+                  <Pick label={t('freeOn')} value={p.on ?? pieces[0].id} onChange={(v) => piece({ ...p, on: v })} options={pieces.filter((q) => q.id !== p.id).map((q) => [q.id, pieceName(q)])} />
+                  <Pick label={t('where')} value={p.at ?? 'top'} onChange={(v) => piece({ ...p, at: v })} options={FREE_PLACES.map((a) => [a, t(`spot_${a}`)])} />
+                </>
+              )}
+              <Toggle label={t(p.shape === 'cylinder' ? 'freeOpenTop' : 'freeOpen')} checked={!!p.open} onChange={(v) => piece({ ...p, open: v || undefined })} />
+              <Toggle label={t('freeEyes')} checked={!!p.eyes} onChange={(v) => setPieces(pieces.map((q) => ({ ...q, eyes: q.id === p.id ? v || undefined : v ? undefined : q.eyes })))} />
+              <p className="hint"><b>{t('objStripes')}:</b> {t(p.shape === 'cylinder' ? 'freeStripesHintUp' : 'freeStripesHint')}</p>
+              {stripesUI(p.stripes, (stripes) => piece({ ...p, stripes }))}
+            </>
+          )))}
+          <button type="button" className="link" onClick={() => setPieces([...pieces, { ...defaultFreePiece('ball', newPieceId(), firstColor, pieces[0].id), widthCm: 4, lengthCm: 4 }])}>
+            + {t('addPiece')}
+          </button>
+          {pieces.some((p) => p.eyes) && (
+            <>
+              <Seg label={t('eyes')} value={ch.face.eyes} onChange={(v) => face({ eyes: v })} options={[['safety', t('eyesSafety')], ['embroidered', t('eyesEmbroidered')]]} />
+              {C('eyeColor', ch.face.eyeColor, req((v) => face({ eyeColor: v })))}
+            </>
+          )}
+        </Section>
+      )}
+
+      {!isObject && !isFree && (<>
       <Section title={t('secBody')} open>
         {row('skin') && C(row('skin')!, ch.outfit.skin, req((v) => outfit({ skin: v, hands: ch.outfit.hands === ch.outfit.skin ? v : ch.outfit.hands })))}
         {row('hands') && C(row('hands')!, ch.outfit.hands, req((v) => outfit({ hands: v })))}
@@ -395,9 +481,9 @@ export function CharacterForm({ character: ch, palette, onChange, lang, t, itemL
       </Section>
       </>)}
 
-      <Section title={t('secItems')} open={(isObject ? 0 : ch.garments.length + ch.headwear.length + ch.accessories.length + ch.details.length) + extras.length > 0}>
+      <Section title={t('secItems')} open={(bare ? 0 : ch.garments.length + ch.headwear.length + ch.accessories.length + ch.details.length) + extras.length > 0}>
         {/* An object takes only extra parts: its earlier clothes and accessories are kept but not shown or made. */}
-        {!isObject && ch.garments.map((g) =>
+        {!bare && ch.garments.map((g) =>
           card(g.id, g.type === 'top' ? t('top') : itemLabel(g.type), () => up({ garments: ch.garments.filter((x) => x.id !== g.id) }), (
             <>
               {C('color', g.color, req((v) => garment({ ...g, color: v })))}
@@ -412,7 +498,7 @@ export function CharacterForm({ character: ch, palette, onChange, lang, t, itemL
             </>
           )),
         )}
-        {!isObject && ch.headwear.map((h) =>
+        {!bare && ch.headwear.map((h) =>
           card(h.id, itemLabel(h.type), () => up({ headwear: ch.headwear.filter((x) => x.id !== h.id) }), (
             <>
               {C('color', h.color, req((v) => headwear({ ...h, color: v })))}
@@ -423,7 +509,7 @@ export function CharacterForm({ character: ch, palette, onChange, lang, t, itemL
             </>
           )),
         )}
-        {!isObject && ch.accessories.map((a) =>
+        {!bare && ch.accessories.map((a) =>
           card(a.id, itemLabel(a.type), () => up({ accessories: ch.accessories.filter((x) => x.id !== a.id) }), (
             <>
               {C('color', a.color, req((v) => accessory({ ...a, color: v })))}
@@ -435,7 +521,7 @@ export function CharacterForm({ character: ch, palette, onChange, lang, t, itemL
             </>
           )),
         )}
-        {!isObject && ch.details.map((d) =>
+        {!bare && ch.details.map((d) =>
           card(d.id, t('numberDetail'), () => up({ details: ch.details.filter((x) => x.id !== d.id) }), (
             <>
               <label className="frow">
@@ -464,7 +550,21 @@ export function CharacterForm({ character: ch, palette, onChange, lang, t, itemL
               {C('color', x.color, req((v) => extra({ ...x, color: v })))}
               {C('accent', x.accent, (v) => extra({ ...x, accent: v }), true)}
               <Num label={t('count')} value={x.count} min={1} max={8} step={1} onChange={(v) => extra({ ...x, count: v })} />
-              {x.kind !== 'beret' && <Pick label={t('where')} value={x.at} onChange={(v) => extra({ ...x, at: v })} options={EXTRA_PLACES.map((p) => [p, t(`at_${p}`)])} />}
+              {x.kind !== 'beret' && !isFree && <Pick label={t('where')} value={x.at} onChange={(v) => extra({ ...x, at: v })} options={EXTRA_PLACES.map((p) => [p, t(`at_${p}`)])} />}
+              {isFree && (() => {
+                const spot = extraSpot(x);
+                return (
+                  <>
+                    <Pick
+                      label={t('freeOn')}
+                      value={spot ? extraTarget(pieces, x).id : 'loose'}
+                      onChange={(v) => extra(v === 'loose' ? { ...x, at: 'loose', on: undefined, spot: undefined } : { ...x, on: v, spot: spot ?? 'sides', at: x.at === 'loose' ? 'sides' : x.at })}
+                      options={[...pieces.map((q): [string, string] => [q.id, pieceName(q)]), ['loose', t('freeLoose')]]}
+                    />
+                    {spot && <Pick label={t('where')} value={spot} onChange={(v) => extra({ ...x, spot: v })} options={FREE_PLACES.map((a) => [a, t(`spot_${a}`)])} />}
+                  </>
+                );
+              })()}
               {shape === 'tube' && (
                 <>
                   {cm('lengthCm', x.lengthCm, 0.5, H, (v) => extra({ ...x, lengthCm: v }))}
@@ -514,7 +614,7 @@ export function CharacterForm({ character: ch, palette, onChange, lang, t, itemL
           }}
         >
           <option value="">{t('add')}</option>
-          {!isObject && (<>
+          {!bare && (<>
           <optgroup label={t('garments')}>
             {GARMENTS.filter((g) => ch.template === 'chibi_standing' && (g !== 'skirt' || !ch.garments.some((x) => x.type === 'skirt'))).map((g) => (
               <option key={g} value={`g:${g}`}>{itemLabel(g)}</option>

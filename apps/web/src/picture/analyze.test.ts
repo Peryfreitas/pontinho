@@ -452,6 +452,42 @@ describe('reading a picture for the other body plans', () => {
     expect(read(bowl, 'container').o.handles).toBe('none');
   });
 
+  it('builds a free body from pieces: a cactus in its pot, a snowman’s two balls, one blob', () => {
+    const K = { cactus: [58, 166, 85], pot: [200, 100, 60], snow: [245, 245, 245], blob: [150, 90, 200] } as const;
+    const bg: RGB = [190, 215, 235];
+    const free = (img: Img) => {
+      const lab = toLab(img);
+      const a = analyse(img, lab, autoMask(img, lab).mask, {})!;
+      return { a, ch: specFromAnalysis(a, 25, { pt: 'T', en: 'T' }, 'free') };
+    };
+    // A rounded green column in a terracotta pot that widens to the top; an arm out of the side.
+    const cactus = draw(240, 320, (x, y) => {
+      if (y >= 210 && y < 300 && Math.abs(x - 120) < 45 + (300 - y) * 0.15) return K.pot;
+      const col = Math.abs(x - 120) < 30 && y >= 40 && y < 210 && (y >= 70 || Math.hypot(x - 120, y - 70) <= 30);
+      if (col || (y >= 110 && y < 125 && x >= 150 && x < 180) || (x >= 170 && x < 185 && y >= 80 && y < 125)) return K.cactus;
+      return bg;
+    });
+    const c = free(cactus);
+    expect(c.ch.template).toBe('free');
+    const [pot, plant] = c.ch.pieces!;
+    expect(c.ch.pieces).toHaveLength(2);
+    expect(pot.shape).toBe('cylinder');
+    expect(pot.open).toBe(true);
+    expect(pot.topCm).toBeGreaterThan(pot.widthCm);
+    near(c.a, pot.stripes[0].color, K.pot);
+    expect(plant.shape).toBe('tube');
+    expect(plant.on).toBe(pot.id);
+    expect(plant.eyes).toBe(true);
+    near(c.a, plant.stripes[0].color, K.cactus);
+    // Two balls of one colour, split at the neck.
+    const snow = free(draw(240, 320, (x, y) => (Math.hypot(x - 120, y - 220) <= 80 || Math.hypot(x - 120, y - 90) <= 52 ? K.snow : bg)));
+    expect(snow.ch.pieces!.map((p) => p.shape)).toEqual(['ball', 'ball']);
+    expect(snow.ch.pieces![0].widthCm).toBeGreaterThan(snow.ch.pieces![1].widthCm);
+    const blob = free(draw(240, 320, (x, y) => (Math.hypot((x - 120) / 70, (y - 170) / 110) <= 1 ? K.blob : bg)));
+    expect(blob.ch.pieces!.map((p) => p.shape)).toEqual(['egg']);
+    expect(blob.ch.pieces![0].eyes).toBe(true);
+  });
+
   it('takes a stripe’s shaded side for the same colour, but not a grey on white or a different colour', () => {
     expect(isShadeOf([60, 2, 38], [80, 2, 48])).toBe(true); // tan under yellow
     expect(isShadeOf([42, -25, -1], [58, -35, -1])).toBe(true); // dark teal under teal

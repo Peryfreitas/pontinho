@@ -229,7 +229,7 @@ export class Renderer {
 
   cover(c: Cover, out: Output): RenderedRecipe {
     const blocks: Block[] = [{ t: 'title', text: c.name[this.lang] }];
-    const sub: Msg = c.object ? { key: `cover_${c.object.kind === 'flat' ? 'object' : c.object.kind}`, p: { w: c.object.widthCm, l: c.object.lengthCm, h: c.object.heightCm ?? 0 } } : c.fit === 'whole_character' ? { key: 'cover_whole', p: { h: Math.round(c.heightCm) } } : c.fit === 'my_base' ? { key: 'cover_base', p: { base: c.baseName ?? '' } } : { key: 'cover_standalone' };
+    const sub: Msg = c.free ? { key: 'cover_free', p: { n: c.free.pieces } } : c.object ? { key: `cover_${c.object.kind === 'flat' ? 'object' : c.object.kind}`, p: { w: c.object.widthCm, l: c.object.lengthCm, h: c.object.heightCm ?? 0 } } : c.fit === 'whole_character' ? { key: 'cover_whole', p: { h: Math.round(c.heightCm) } } : c.fit === 'my_base' ? { key: 'cover_base', p: { base: c.baseName ?? '' } } : { key: 'cover_standalone' };
     blocks.push({ t: 'subtitle', text: this.t(sub) });
     const g = c.gauge;
     const gp = { yarn: { key: `yarn_${g.yarn}` }, mm: g.hookMm, row: g.rowCm, st: g.stitchCm };

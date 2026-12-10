@@ -8,6 +8,7 @@ export { CLASSIC, V0_LIKE, type Calibration } from './calibration';
 export { generate, type Output, type Cover } from './planner';
 export { defaultExtra, curveOps, EXTRA_KINDS, EXTRA_PLACES, EXTRA_SHAPE } from './parts/extras';
 export { defaultObject, stripeRows, BAND_EASE, HANDLE_GAP_CM } from './parts/objects';
+export { defaultFree, defaultFreePiece, extraSpot, extraTarget, freePieces, FREE_SHAPES, FREE_PLACES } from './parts/free';
 export { validatePiece, validateProject, type Issue } from './validate';
 export { Renderer, renderOutput, toMarkdown, type Block, type RenderedRecipe } from './render/text';
 export { MESSAGES } from './render/messages';

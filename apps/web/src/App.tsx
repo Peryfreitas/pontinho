@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   FOOTBALL_PLAYER,
   FOREST_GIRL,
-  OBJECT_PLANS,
+  SELF_SIZED_PLANS,
   PALETTE,
   Renderer,
   SAMPLE_BASE,
@@ -120,6 +120,7 @@ const PART_NAMES: Partial<Record<BodyPlan, Partial<Record<(typeof BODY_PARTS)[nu
   flat_piece: { body: 'objectPiece' },
   band: { body: 'objectBand' },
   container: { body: 'objectContainer' },
+  free: { body: 'freePiecesChip' },
 };
 
 export default function App() {
@@ -181,7 +182,9 @@ export default function App() {
     () => ({ mode, heightCm, yarn, hookMm, stitch, proportions, ...(mine ?? {}) }),
     [mode, heightCm, yarn, hookMm, stitch, proportions, mine],
   );
-  const isObject = OBJECT_PLANS.includes(character.template);
+  // Objects and the free body are sized by their own pieces: only the yarn, hook and stitch are asked here.
+  const isObject = SELF_SIZED_PLANS.includes(character.template);
+  const isFree = character.template === 'free';
   const fit: Fit = useMemo(() => {
     const gauge = { yarn, hookMm, stitch, rowCm: mine?.rowCm, stitchCm: mine?.stitchCm };
     // An object has its own measurements: only the yarn, hook and stitch apply.
@@ -442,8 +445,8 @@ export default function App() {
             <label className={`check big${entire ? ' on' : ''}`}>
               <input type="checkbox" checked={entire} onChange={() => toggle('entire')} />
               <span>
-                <strong>{t(isObject ? 'entireObject' : 'entire')}</strong>
-                <small>{t(isObject ? 'entireObjectHint' : 'entireHint')}</small>
+                <strong>{t(isObject && !isFree ? 'entireObject' : 'entire')}</strong>
+                <small>{t(isObject && !isFree ? 'entireObjectHint' : 'entireHint')}</small>
               </span>
             </label>
             <div className={`choices${entire ? ' muted' : ''}`}>
@@ -480,7 +483,7 @@ export default function App() {
 
           <section className="card">
             <h2><span className="step">3</span>{t('step3')}</h2>
-            {isObject && <p className="hint">{t('sizeInEditor')}</p>}
+            {isObject && <p className="hint">{t(isFree ? 'sizeInEditorFree' : 'sizeInEditor')}</p>}
             {!isObject && (
               [
                 ['whole_character', 'fitWhole', 'fitWholeHint'],

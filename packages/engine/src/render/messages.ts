@@ -242,6 +242,62 @@ export const MESSAGES: Record<string, Entry> = {
     () => 'A tampa encaixa por fora da borda. Para puxar, costure um botão ou uma bolinha no centro.',
     () => 'The lid fits over the rim. For a knob, sew a button or a small ball in the centre.',
   ),
+  cover_free: e((p) => `Montado com ${p.n} peças`, (p) => `Built from ${p.n} pieces`),
+  recipe_free: e(() => 'Peças', () => 'Pieces'),
+  free_ball: e(() => 'Bola', () => 'Ball'),
+  free_egg: e(() => 'Ovo', () => 'Egg'),
+  free_tube: e(() => 'Tubo', () => 'Tube'),
+  free_cone: e(() => 'Cone', () => 'Cone'),
+  free_cushion: e(() => 'Almofada', () => 'Cushion'),
+  free_cylinder: e(() => 'Cilindro', () => 'Cylinder'),
+  free_shape_n: e((p) => `${p.shape} ${p.n}`, (p) => `${p.shape} ${p.n}`),
+  free_size: e(
+    (p) => `${p.name}${p.n === '1' ? '' : ` (${p.n})`}: ~${p.w} cm de largura, ~${p.l} cm de altura.`,
+    (p) => `${p.name}${p.n === '1' ? '' : ` (${p.n})`}: ~${p.w} cm wide, ~${p.l} cm tall.`,
+  ),
+  free_top_turn: e(
+    () => 'Esta volta, pela alça de trás, vira o topo: daqui em diante, diminua até fechar.',
+    () => 'This round, through the back loops, turns the top: from here on, decrease to close.',
+  ),
+  free_eyes_now: e(
+    () => 'Agora, antes de continuar diminuindo, coloque os olhos (veja “Posições”).',
+    () => 'Now, before decreasing further, insert the eyes (see “Placement”).',
+  ),
+  connect_free: e(() => 'Cada peça é costurada na peça indicada em “Posições”.', () => 'Each piece is sewn onto the piece named in “Placement”.'),
+  asm_free_order: e(
+    (p) => `Encha bem cada peça. Comece pela peça “${p.first}” e costure as outras nela, como em “Posições” de cada receita, das peças maiores para as menores.`,
+    (p) => `Stuff each piece firmly. Start from the ${String(p.first).toLowerCase()} and sew the others on as each recipe’s “Placement” says, the bigger pieces before the smaller ones.`,
+  ),
+  asm_free_extras: e(() => 'Depois, costure as partes extras nas peças indicadas.', () => 'Then sew the extra parts onto the pieces named.'),
+  how_free_top: e(
+    (p) => (p.n === '1' ? 'no alto, no centro' : p.n === '2' ? 'lado a lado no alto' : 'no alto, com espaços iguais entre si'),
+    (p) => (p.n === '1' ? 'on top, centred' : p.n === '2' ? 'side by side on top' : 'over the top, evenly spaced'),
+  ),
+  how_free_into: e(() => 'dentro da abertura: encaixe e costure em volta da borda', () => 'inside the opening: fit it in and sew it around the rim'),
+  how_free_top_sides: e(
+    (p) => (p.n === '1' ? 'de um lado, perto do alto' : p.n === '2' ? '1 de cada lado, perto do alto' : 'metade de cada lado, perto do alto'),
+    (p) => (p.n === '1' ? 'on one side, near the top' : p.n === '2' ? 'one on each side, near the top' : 'half on each side, near the top'),
+  ),
+  how_free_front: e(
+    (p) => (p.n === '1' ? 'na frente, no centro' : p.n === '2' ? 'lado a lado na frente' : 'na frente, com espaços iguais entre si'),
+    (p) => (p.n === '1' ? 'on the front, centred' : p.n === '2' ? 'side by side on the front' : 'over the front, evenly spaced'),
+  ),
+  how_free_back: e(
+    (p) => (p.n === '1' ? 'atrás, no centro' : p.n === '2' ? 'lado a lado atrás' : 'atrás, em fila de cima para baixo'),
+    (p) => (p.n === '1' ? 'on the back, centred' : p.n === '2' ? 'side by side on the back' : 'in a line down the back'),
+  ),
+  how_free_sides: e(
+    (p) => (p.n === '1' ? 'na lateral' : p.n === '2' ? '1 de cada lado' : 'metade de cada lado, uma fila em cada'),
+    (p) => (p.n === '1' ? 'on the side' : p.n === '2' ? 'one on each side' : 'half on each side, in a line'),
+  ),
+  how_free_bottom_sides: e(
+    (p) => (p.n === '1' ? 'embaixo, de um lado' : p.n === '2' ? '1 de cada lado, embaixo' : 'em volta da parte de baixo, com espaços iguais entre si'),
+    (p) => (p.n === '1' ? 'low on one side' : p.n === '2' ? 'one on each side, low down' : 'around the lower part, evenly spaced'),
+  ),
+  how_free_bottom: e(
+    (p) => (p.n === '1' ? 'embaixo, no centro' : p.n === '2' ? 'lado a lado embaixo' : 'em volta do fundo, com espaços iguais entre si'),
+    (p) => (p.n === '1' ? 'underneath, centred' : p.n === '2' ? 'side by side underneath' : 'around the bottom, evenly spaced'),
+  ),
   connect_container: e(() => 'Fica em pé sozinho.', () => 'Stands on its own.'),
   connect_container_lid: e(() => 'Fica em pé sozinho; a tampa encaixa por cima.', () => 'Stands on its own; the lid fits on top.'),
   connect_band: e(() => 'Fica justinha em volta do objeto: vista por baixo.', () => 'Fits snugly round the object: slide it on from below.'),

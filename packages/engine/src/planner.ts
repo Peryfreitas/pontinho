@@ -6,7 +6,7 @@
  * headwear, accessories and details, and finally assembly.
  */
 import type { Dims, Localized, Materials, Msg, PaletteColor, Recipe } from './types';
-import { type Fit, type Project, OBJECT_PLANS } from './spec';
+import { type Fit, type Project, OBJECT_PLANS, SELF_SIZED_PLANS } from './spec';
 import { DEFAULT_GAUGE, gaugeForHook, makeGauge } from './gauge';
 import { dimsForFourLegs, dimsForHalf, dimsForRound, dimsFromBase, dimsFromRatios, dimsFromTemplate } from './dims';
 import { CLASSIC } from './calibration';
@@ -21,9 +21,10 @@ import {
   roundAssembly, tailOntoHorse, trunkLayout, trunkRecipe,
 } from './parts/plans';
 import { objectAssembly, objectOf, objectRecipe } from './parts/objects';
+import { freeAssembly, freeNames, freePieces, freePlacement, freeRecipe, freeRefCounts } from './parts/free';
 import { estimate } from './estimate';
 import { type Issue, validateProject } from './validate';
-import { classicCounts } from './geometry';
+import { clamp, classicCounts } from './geometry';
 
 export interface Cover {
   name: Localized;
@@ -31,6 +32,8 @@ export interface Cover {
   heightCm: number;
   /** Objects: their size instead of a height (a round piece's width and length are its diameter). */
   object?: { kind: 'flat' | 'band' | 'container'; widthCm: number; lengthCm: number; heightCm?: number };
+  /** Free body: how many pieces it is made of. */
+  free?: { pieces: number };
   baseName?: string;
   gauge: Dims['gauge'];
   order: { id: string; title: Msg; minutes: number }[];
@@ -61,7 +64,7 @@ function resolveDims(p: Project): Dims {
     const heightCm = base?.heightCm ?? (f.mode === 'whole_character' ? f.heightCm : (f.mode === 'standalone' && f.heightCm) || 20);
     const shape = p.character.headShape;
     // Objects take only the gauge; the doll's sizes are kept for the parts that ask for them (extras' defaults).
-    if (OBJECT_PLANS.includes(plan)) return dimsFromTemplate(heightCm, g, shape);
+    if (SELF_SIZED_PLANS.includes(plan)) return dimsFromTemplate(heightCm, g, shape);
     if (plan === 'round_feet') return dimsForRound(heightCm, g, shape);
     if (plan === 'four_legs') return dimsForFourLegs(heightCm, g, shape);
     const upper = cal ? dimsFromRatios(heightCm, g, shape, cal) : dimsFromTemplate(heightCm, g, shape);
@@ -86,8 +89,8 @@ function expand(p: Project): Selection {
   for (const r of p.selection) {
     switch (r.kind) {
       case 'entire':
-        if (OBJECT_PLANS.includes(ch.template)) {
-          // An object is its one piece, plus any extra parts sewn on it.
+        if (SELF_SIZED_PLANS.includes(ch.template)) {
+          // An object is its one piece, plus any extra parts sewn on it; the free body, its pieces and extra parts.
           s.entire = s.body = true;
           all(ch.extras ?? [], s.extras);
           break;
@@ -152,9 +155,10 @@ export function generate(p: Project): Output {
   const fish = plan === 'half_fish';
   const half = horse || fish;
   const obj = OBJECT_PLANS.includes(plan);
+  const free = plan === 'free';
   const other = plan !== 'chibi_standing';
-  // An object has no head, hair, limbs, clothes or accessories: only its piece and extra parts.
-  if (obj) {
+  // An object or a free body has no head, hair, limbs, clothes or accessories: only its pieces and extra parts.
+  if (obj || free) {
     s.head = s.hair = s.arms = s.legs = false;
     for (const set of [s.garments, s.headwear, s.accessories, s.details]) set.clear();
   }
@@ -184,6 +188,8 @@ export function generate(p: Project): Output {
   const drafts: RecipeDraft[] = [];
   if (obj) {
     if (s.body) drafts.push(objectRecipe(c));
+  } else if (free) {
+    if (s.body) drafts.push(freeRecipe(c));
   } else if (round) {
     if (s.legs) drafts.push(feetRecipe(c));
     if (s.arms) drafts.push(littleArmsRecipe(c));
@@ -220,7 +226,14 @@ export function generate(p: Project): Output {
   for (const hs of ch.headwear) if (s.headwear.has(hs.id)) drafts.push(headwearRecipe(c, hs));
   for (const as of ch.accessories) if (s.accessories.has(as.id)) drafts.push(accessoryRecipe(c, as));
   // On an object, extra parts are made apart and sewn on where she likes.
-  for (const xs of ch.extras ?? []) if (s.extras.has(xs.id)) drafts.push(extraRecipe(c, obj ? { ...xs, at: 'loose' } : xs));
+  for (const xs of ch.extras ?? [])
+    if (s.extras.has(xs.id)) {
+      const d = extraRecipe(c, obj ? { ...xs, at: 'loose' } : free ? { ...xs, at: xs.at === 'loose' && xs.spot ? 'sides' : xs.at } : xs);
+      // On the free body, it goes on the piece she picked.
+      const placed = free ? freePlacement(c, xs, xs.count > 1 ? m('x_what_n', { what: d.title, n: clamp(Math.round(xs.count), 1, 12) }) : d.title) : null;
+      if (placed) Object.assign(d, placed);
+      drafts.push(d);
+    }
   for (const ds of ch.details) if (s.details.has(ds.id)) drafts.push(detailRecipe(c, ds));
   if (round)
     for (const d of drafts) {
@@ -232,6 +245,8 @@ export function generate(p: Project): Output {
   const crocheted = drafts.filter((d) => d.kind !== 'colour_plan');
   if (obj) {
     if (crocheted.length > 1) drafts.push(objectAssembly(c));
+  } else if (free) {
+    if (crocheted.length > 1 || (s.body && freePieces(ch.pieces, ch.outfit.top).length > 1)) drafts.push(freeAssembly(c));
   } else if (s.entire || crocheted.length > 1) {
     if (round) drafts.push(roundAssembly(c, drafts, s));
     else if (four) drafts.push(beastAssembly(c, drafts, s));
@@ -253,6 +268,7 @@ export function generate(p: Project): Output {
       arm: armLayout(c).counts,
       ...(round ? { round_body: classicCounts(dims.head.max, dims.head.plainRows, 6), foot: legLayout(c).counts } : {}),
       ...(dims.trunk ? { trunk: trunkLayout(c).counts } : {}),
+      ...(free ? freeRefCounts(c) : {}),
     },
   };
   const pieces = drafts.flatMap((d) => d.pieces);
@@ -287,12 +303,13 @@ export function generate(p: Project): Output {
     recipes,
     issues,
     palette: p.palette,
-    ...(half ? { pieceNames: { body: m('piece_torso') } } : four ? { pieceNames: { leg: m('piece_paw') } } : {}),
+    ...(half ? { pieceNames: { body: m('piece_torso') } } : four ? { pieceNames: { leg: m('piece_paw') } } : free ? { pieceNames: freeNames(freePieces(ch.pieces, ch.outfit.top)) } : {}),
     cover: {
       name: ch.name,
       fit: mode,
       heightCm: dims.heightCm,
       ...(obj ? { object: coverObject(c) } : {}),
+      ...(free ? { free: { pieces: freePieces(ch.pieces, ch.outfit.top).reduce((a, p) => a + p.count, 0) } } : {}),
       baseName: dims.baseName,
       gauge: dims.gauge,
       order: recipes.filter((r) => r.kind !== 'assembly').map((r) => ({ id: r.id, title: r.title, minutes: r.minutes })),

@@ -133,6 +133,45 @@ export interface ExtraSpec {
   /** Flat pieces, shields and patches: 2 = make each one twice and sew the two layers together. */
   layers?: 1 | 2;
   at: ExtraAt;
+  /** Free body: the piece it goes on (a FreePiece id; the one with the eyes for places on the head, else the first). */
+  on?: string;
+  /** Free body: where on that piece (else taken from `at`). */
+  spot?: FreeAt;
+}
+
+/**
+ * The free body's pieces (roadmap item 5), for anything the set bodies don't cover: stuffed pieces in rounds, each
+ * sewn onto another.
+ * - ball, egg (narrower at the top), tube (rounded ends), cone (a point, a flat base), cushion (a flattened ball):
+ *   worked from the top down;
+ * - cylinder: a flat base and straight or flaring sides, worked from the bottom up (a pot, a can, a hat), open or
+ *   closed at the top.
+ */
+export type FreeShape = 'ball' | 'egg' | 'tube' | 'cone' | 'cushion' | 'cylinder';
+/** Where a piece goes on another one. */
+export type FreeAt = 'top' | 'top_sides' | 'front' | 'back' | 'sides' | 'bottom_sides' | 'bottom';
+
+export interface FreePiece {
+  id: string;
+  /** Her name for it (head, pot, tentacle); the shape's name otherwise. */
+  name?: string;
+  shape: FreeShape;
+  /** Its widest point, cm (a cylinder: its base). */
+  widthCm: number;
+  /** Its length from top to bottom, cm (a ball: not used; a cushion: its thickness). */
+  lengthCm: number;
+  /** A cylinder's width at the top, when it flares or narrows. */
+  topCm?: number;
+  /** Colour bands from the top down (a cylinder: from the bottom up). */
+  stripes: Stripe[];
+  count: number;
+  /** The piece it is sewn onto; none for the first piece, which the others build on. */
+  on?: string;
+  at?: FreeAt;
+  /** Left open at the end (a cylinder: at the top) to sew on by its opening, after stuffing. */
+  open?: boolean;
+  /** The face's eyes go on this piece. */
+  eyes?: boolean;
 }
 
 /**
@@ -144,12 +183,15 @@ export interface ExtraSpec {
  * - half_fish: the doll's head, torso and arms on a fish tail with a fin (a mermaid);
  * - flat_piece: not a character: a flat round, oval or rectangular piece (a coaster, a mat, a rug);
  * - band: not a character: a band that wraps an object (a mug sleeve, a cup cozy);
- * - container: not a character: a basket or pot, a flat base turned up into sides, with handles or a lid.
+ * - container: not a character: a basket or pot, a flat base turned up into sides, with handles or a lid;
+ * - free: built from pieces she picks (FreePiece), for anything else (a cactus in a pot, an octopus, a snowman).
  */
-export type BodyPlan = 'chibi_standing' | 'round_feet' | 'four_legs' | 'half_horse' | 'half_fish' | 'flat_piece' | 'band' | 'container';
-export const BODY_PLANS: BodyPlan[] = ['chibi_standing', 'round_feet', 'four_legs', 'half_horse', 'half_fish', 'flat_piece', 'band', 'container'];
+export type BodyPlan = 'chibi_standing' | 'round_feet' | 'four_legs' | 'half_horse' | 'half_fish' | 'flat_piece' | 'band' | 'container' | 'free';
+export const BODY_PLANS: BodyPlan[] = ['chibi_standing', 'round_feet', 'four_legs', 'half_horse', 'half_fish', 'flat_piece', 'band', 'container', 'free'];
 /** The body plans that are objects, not characters: sized by their own measurements, with no face, hair or clothes. */
 export const OBJECT_PLANS: BodyPlan[] = ['flat_piece', 'band', 'container'];
+/** Plans sized by their own pieces' measurements, not by a height: the objects and the free body. */
+export const SELF_SIZED_PLANS: BodyPlan[] = [...OBJECT_PLANS, 'free'];
 
 /** One colour band of an object, with its width relative to the others. */
 export interface Stripe {
@@ -207,6 +249,8 @@ export interface CharacterSpec {
   extras?: ExtraSpec[];
   /** Parts she makes another way (clay, beads, wood…): listed, never crocheted. */
   notCrochet: Localized[];
+  /** Free body: its pieces, the first one at the bottom of the build. */
+  pieces?: FreePiece[];
   /** Flat pieces and bands: their shape, size and colours. */
   object?: ObjectSpec;
 }
