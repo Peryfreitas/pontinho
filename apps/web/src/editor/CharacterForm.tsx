@@ -228,6 +228,7 @@ export function CharacterForm({ character: ch, palette, onChange, lang, t, itemL
 
   const isObject = OBJECT_PLANS.includes(ch.template);
   const isBand = ch.template === 'band';
+  const isBox = ch.template === 'container';
   const obj: ObjectSpec = ch.object ?? defaultObject(ch.template, firstColor);
   const object = (p: Partial<ObjectSpec>) => up({ object: { ...obj, ...p } });
   const setPlan = (v: BodyPlan) => {
@@ -238,7 +239,7 @@ export function CharacterForm({ character: ch, palette, onChange, lang, t, itemL
   };
   const stripeTotal = obj.stripes.reduce((a, s) => a + s.share, 0) || 1;
   const stripe = (i: number, s: Stripe | null) => object({ stripes: s ? obj.stripes.map((x, j) => (j === i ? s : x)) : obj.stripes.filter((_, j) => j !== i) });
-  const hintKey: UIKey = isBand ? 'objStripesHint_band' : obj.shape === 'rect' ? 'objStripesHint_rect' : 'objStripesHint_round';
+  const hintKey: UIKey = isBox ? 'objStripesHint_container' : isBand ? 'objStripesHint_band' : obj.shape === 'rect' ? 'objStripesHint_rect' : 'objStripesHint_round';
 
   const card = (key: string, title: string, onRemove: () => void, body: ReactNode) => (
     <div className="icard" key={key}>
@@ -269,8 +270,24 @@ export function CharacterForm({ character: ch, palette, onChange, lang, t, itemL
               options={[['round', t('shapeRound')], ['oval', t('shapeOval')], ['rect', t('shapeRect')]]}
             />
           )}
-          {!isBand && obj.shape === 'round' && cm('objDiameter', obj.widthCm, 3, 60, (v) => object({ widthCm: v, lengthCm: v }))}
-          {!isBand && obj.shape !== 'round' && (
+          {isBox && (
+            <>
+              {obj.shape === 'round'
+                ? cm('objBaseDiameter', obj.widthCm, 3, 40, (v) => object({ widthCm: v, lengthCm: v }))
+                : (
+                  <>
+                    {cm('objBaseWidth', obj.widthCm, 3, 40, (v) => object({ widthCm: v }))}
+                    {cm('objBaseLength', obj.lengthCm, 3, 60, (v) => object({ lengthCm: v }))}
+                  </>
+                )}
+              {cm('objHeight', obj.heightCm ?? 10, 1, 40, (v) => object({ heightCm: v }))}
+              {cm(obj.shape === 'round' ? 'objTopDiameter' : 'objTopWidth', obj.topCm ?? obj.widthCm, 3, 60, (v) => object({ topCm: v === obj.widthCm ? undefined : v }))}
+              <Seg label={t('objHandles')} value={obj.handles ?? 'none'} onChange={(v) => object({ handles: v })} options={[['none', t('handlesNone')], ['sides', t('handlesSides')], ['top', t('handlesTop')]]} />
+              <Toggle label={t('objLid')} checked={!!obj.lid} onChange={(v) => object({ lid: v || undefined })} />
+            </>
+          )}
+          {!isBand && !isBox && obj.shape === 'round' && cm('objDiameter', obj.widthCm, 3, 60, (v) => object({ widthCm: v, lengthCm: v }))}
+          {!isBand && !isBox && obj.shape !== 'round' && (
             <>
               {cm(obj.shape === 'rect' ? 'objWidthRect' : 'objWidth', obj.widthCm, 3, 100, (v) => object({ widthCm: v }))}
               {cm(obj.shape === 'rect' ? 'objLengthRect' : 'objLength', obj.lengthCm, 3, 150, (v) => object({ lengthCm: v }))}
@@ -312,7 +329,7 @@ export function CharacterForm({ character: ch, palette, onChange, lang, t, itemL
             </button>
           )}
           <ColorPick label={t('objEdge')} value={obj.edge} onChange={(v) => object({ edge: v })} palette={palette} lang={lang} t={t} allowNone />
-          {!isBand && obj.shape === 'rect' && (
+          {!isBand && !isBox && obj.shape === 'rect' && (
             <>
               <Toggle label={t('objFringe')} checked={!!obj.fringe} onChange={(v) => object({ fringe: v ? { color: obj.stripes[0]?.color ?? firstColor, lengthCm: 4 } : undefined })} />
               {obj.fringe && (

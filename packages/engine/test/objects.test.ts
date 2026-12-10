@@ -28,7 +28,7 @@ function recount(p: Piece) {
   }
 }
 
-function make(template: 'flat_piece' | 'band', object: ObjectSpec, o: { fit?: Fit; extras?: CharacterSpec['extras']; selection?: PartRequest[] } = {}) {
+function make(template: 'flat_piece' | 'band' | 'container', object: ObjectSpec, o: { fit?: Fit; extras?: CharacterSpec['extras']; selection?: PartRequest[] } = {}) {
   const ch: CharacterSpec = { ...FOREST_GIRL, id: 'o', template, object, extras: o.extras ?? [] };
   const out = generate({ character: ch, palette: PALETTE, selection: o.selection ?? [{ kind: 'entire' }], fit: o.fit ?? { mode: 'whole_character', heightCm: 25 } });
   const errors = out.issues.filter((i) => i.level === 'error');
@@ -126,6 +126,67 @@ describe('bands', () => {
   });
 });
 
+describe('containers', () => {
+  const box = (o: Partial<ObjectSpec>): ObjectSpec => ({ shape: 'round', widthCm: 10, lengthCm: 10, heightCm: 8, stripes: [{ color: 'tan', share: 1 }], ...o });
+
+  it('a round base turned up into sides through the back loops, as wide and tall as asked, flaring to the rim', () => {
+    const out = make('container', box({ widthCm: 9, lengthCm: 9, topCm: 12, heightCm: 8, stripes: [{ color: 'tan', share: 3 }, { color: 'red', share: 1 }], edge: 'navy' }));
+    const p = piece(out);
+    const first = p.rows.findIndex((r) => r.loop === 'BLO');
+    expect(first).toBeGreaterThan(1);
+    const base = p.rows[first - 1].count;
+    near((base * g.stitchCm) / Math.PI, 9);
+    const sides = p.rows.slice(first);
+    near(sides.length * g.rowCm, 8);
+    near((sides.at(-1)!.count * g.stitchCm) / Math.PI, 12);
+    // The flare grows by 6 at a time, never by a stitch here and there.
+    for (let i = 1; i < sides.length; i++) expect([0, 6]).toContain(sides[i].count - sides[i - 1].count);
+    expect(sides.at(-1)!.color).toBe('navy');
+    expect(p.rows.slice(0, first).every((r) => r.color === 'tan')).toBe(true);
+    expect(out.recipes[0].title.key).toBe('recipe_container');
+  });
+
+  it('a rectangle’s base grows at its four corners, 8 a round, to the size asked', () => {
+    const p = piece(make('container', box({ shape: 'rect', widthCm: 8, lengthCm: 12 })));
+    const first = p.rows.findIndex((r) => r.loop === 'BLO');
+    const base = p.rows.slice(0, first);
+    for (let i = 1; i < base.length; i++) expect(base[i].count - base[i - 1].count).toBe(8);
+    const corners = base.at(-1)!.ops.filter((op) => op.k === 'inc3').length;
+    expect(corners).toBe(4);
+    near(base.at(-1)!.count * g.stitchCm, 2 * (8 + 12), 0.12);
+  });
+
+  it('side handles: two openings near the rim, closed by the round above; too low for them, a note', () => {
+    const out = make('container', box({ shape: 'oval', widthCm: 8, lengthCm: 14, heightCm: 6, handles: 'sides' }));
+    const p = piece(out);
+    const i = p.rows.findIndex((r) => r.ops.some((op) => op.k === 'skip'));
+    expect(i).toBeGreaterThan(0);
+    const row = p.rows[i];
+    expect(row.ops.filter((op) => op.k === 'ch')).toHaveLength(2);
+    expect(row.count).toBe(p.rows[i - 1].count);
+    expect(p.rows[i + 1]).toBeDefined();
+    expect(p.rows.length - i).toBeLessThanOrEqual(3);
+    const gap = (row.ops.find((op) => op.k === 'ch') as { n: number }).n;
+    near(gap * g.stitchCm, 4, 0.2);
+    const low = make('container', box({ heightCm: 0.5, handles: 'sides' }));
+    expect(low.recipes[0].notes.map((n) => n.key)).toContain('obj_handle_too_low');
+  });
+
+  it('a handle over the top and a lid that fits over the rim', () => {
+    // With an extra part there are two recipes, so the cover is printed too.
+    const out = make('container', box({ handles: 'top', lid: true, topCm: 11 }), { extras: [defaultExtra('patch', 20, 'p1', 'gold')] });
+    const ids = out.recipes[0].pieces.map((p) => p.id);
+    expect(ids).toEqual(['object', 'object_handle', 'object_lid']);
+    const rim = piece(out).rows.at(-1)!.count;
+    const lid = piece(out, 'object_lid');
+    const lip = lid.rows.findIndex((r) => r.loop === 'BLO');
+    expect(lid.rows[lip - 1].count).toBe(rim + 6);
+    expect(lid.rows.slice(lip).every((r) => r.count === rim + 6)).toBe(true);
+    expect(out.recipes[0].connects[0].key).toBe('connect_container_lid');
+    expect(toMarkdown(renderOutput(out, 'pt'))).toContain('Recipiente com base de ~10 cm de diâmetro e ~8 cm de altura');
+  });
+});
+
 describe('every object', () => {
   it('has no head, hair, limbs or clothes; extra parts are made apart and sewn on, with an assembly', () => {
     const extras = [defaultExtra('patch', 20, 'p1', 'gold'), defaultExtra('ear', 20, 'e1', 'pink')];
@@ -138,7 +199,7 @@ describe('every object', () => {
     expect(make('band', { ...flat({}), lengthCm: 6 }, { selection: [{ kind: 'head' }, { kind: 'legs' }] }).recipes).toEqual([]);
   });
 
-  it('gives valid recipes for any shape, size, stripes, edge, fringe, opening, fit and extra part', () => {
+  it('gives valid recipes for any shape, size, stripes, edge, fringe, opening, handles, lid, fit and extra part', () => {
     const stripe = fc.record({ color: fc.constantFrom(...C), share: fc.oneof(fc.constant(0), fc.double({ min: 0.05, max: 5, noNaN: true })) });
     const object = fc.record({
       shape: fc.constantFrom('round' as const, 'oval' as const, 'rect' as const),
@@ -149,6 +210,9 @@ describe('every object', () => {
       edge: fc.option(fc.constantFrom(...C), { nil: undefined }),
       fringe: fc.option(fc.record({ color: fc.constantFrom(...C), lengthCm: fc.double({ min: 1, max: 12, noNaN: true }) }), { nil: undefined }),
       opening: fc.option(fc.constantFrom('closed' as const, 'handle' as const), { nil: undefined }),
+      heightCm: fc.option(fc.double({ min: 0.5, max: 40, noNaN: true }), { nil: undefined }),
+      handles: fc.option(fc.constantFrom('none' as const, 'sides' as const, 'top' as const), { nil: undefined }),
+      lid: fc.option(fc.boolean(), { nil: undefined }),
     });
     const fit = fc.oneof(
       fc.record({ mode: fc.constant('whole_character' as const), heightCm: fc.integer({ min: 6, max: 40 }) }),
@@ -156,13 +220,13 @@ describe('every object', () => {
       fc.constant({ mode: 'my_base' as const, base: SAMPLE_BASE }),
     );
     fc.assert(
-      fc.property(fc.constantFrom('flat_piece' as const, 'band' as const), object, fit, fc.subarray(EXTRA_KINDS, { maxLength: 3 }), (plan, o, f, kinds) => {
+      fc.property(fc.constantFrom('flat_piece' as const, 'band' as const, 'container' as const), object, fit, fc.subarray(EXTRA_KINDS, { maxLength: 3 }), (plan, o, f, kinds) => {
         const extras = kinds.map((k, i) => defaultExtra(k, 20, `x${i}`, 'red'));
         const out = make(plan, o, { fit: f as Fit, extras });
         expect(out.recipes[0].id).toBe('object');
         expect(out.recipes[0].pieces[0].rows.length).toBeGreaterThan(0);
       }),
-      { numRuns: 200, seed: 20261212 },
+      { numRuns: 300, seed: 20261212 },
     );
   });
 });

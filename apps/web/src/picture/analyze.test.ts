@@ -350,7 +350,7 @@ describe('reading a picture for the other body plans', () => {
     near(a, ch.outfit.shoes, K.fin);
     near(a, ch.hair!.color, C.hair);
   });
-  const read = (img: Img, plan: 'flat_piece' | 'band') => {
+  const read = (img: Img, plan: 'flat_piece' | 'band' | 'container') => {
     const lab = toLab(img);
     const a = analyse(img, lab, autoMask(img, lab).mask, {})!;
     return { a, o: specFromAnalysis(a, 25, { pt: 'T', en: 'T' }, plan).object! };
@@ -406,6 +406,50 @@ describe('reading a picture for the other body plans', () => {
     expect(o.stripes).toHaveLength(5);
     near(a, o.stripes[0].color, K.rug);
     near(a, o.stripes[1].color, K.stripe);
+  });
+
+  it('reads a basket from the side: its taper, two side handles, its stripes from the bottom up', () => {
+    const K = { basket: [217, 193, 154], band: [31, 107, 58] } as const;
+    // Rim 160 px wide at y 40, base 120 px wide at y 200; two stripes; C-shaped loops out of the sides below the rim.
+    const img = draw(300, 240, (x, y) => {
+      if (y >= 40 && y < 200) {
+        const half = 80 - (y - 40) * 0.125;
+        if (Math.abs(x - 150) < half) return (y >= 60 && y < 75) || (y >= 120 && y < 135) ? K.band : K.basket;
+      }
+      for (const cx of [70, 230]) {
+        const r = Math.hypot((x - cx) / 28, (y - 85) / 25);
+        if (r <= 1 && r >= 0.55 && Math.abs(x - 150) >= 70) return K.basket;
+      }
+      return null;
+    });
+    const { a, o } = read(img, 'container');
+    expect(o.handles).toBe('sides');
+    expect(o.topCm).toBe(12);
+    // 160 px across the rim, 120 px across the base, 160 px tall.
+    expect(o.widthCm).toBe(9);
+    expect(o.heightCm).toBe(12);
+    expect(o.stripes.map((s) => s.color)).toHaveLength(5);
+    near(a, o.stripes[0].color, K.basket);
+    near(a, o.stripes[1].color, K.band);
+    expect(o.edge).toBeUndefined();
+  });
+
+  it('reads a pot with a handle over the top and a rim in another colour; a bowl is not taken for handles', () => {
+    const K = { pot: [200, 100, 60], rim: [40, 60, 120] } as const;
+    const img = draw(260, 260, (x, y) => {
+      if (y >= 90 && y < 240 && Math.abs(x - 130) < 70) return y < 99 ? K.rim : K.pot;
+      const r = Math.hypot((x - 130) / 70, (y - 90) / 70);
+      if (y < 90 && r <= 1 && r >= 0.86) return K.rim;
+      return null;
+    });
+    const { a, o } = read(img, 'container');
+    expect(o.handles).toBe('top');
+    expect(o.topCm).toBeUndefined();
+    expect(o.stripes).toHaveLength(1);
+    near(a, o.stripes[0].color, K.pot);
+    near(a, o.edge!, K.rim);
+    const bowl = draw(260, 200, (x, y) => (y >= 40 && y < 180 && Math.abs(x - 130) < 50 + ((180 - y) / 140) ** 2 * 70 ? K.pot : null));
+    expect(read(bowl, 'container').o.handles).toBe('none');
   });
 
   it('takes a stripe’s shaded side for the same colour, but not a grey on white or a different colour', () => {

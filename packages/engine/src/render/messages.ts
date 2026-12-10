@@ -98,6 +98,10 @@ export const MESSAGES: Record<string, Entry> = {
   cover_whole: e((p) => `Personagem inteiro, ~${p.h} cm de altura`, (p) => `Entire character, ~${p.h} cm tall`),
   cover_object: e((p) => (p.w === p.l ? `Peça inteira, ~${p.w} cm de diâmetro` : `Peça inteira, ~${p.w} × ${p.l} cm`), (p) => (p.w === p.l ? `Entire piece, ~${p.w} cm across` : `Entire piece, ~${p.w} × ${p.l} cm`)),
   cover_band: e((p) => `Faixa para um objeto de ~${p.w} cm de diâmetro, ~${p.l} cm de altura`, (p) => `Band for an object ~${p.w} cm across, ~${p.l} cm tall`),
+  cover_container: e(
+    (p) => (p.w === p.l ? `Recipiente com base de ~${p.w} cm de diâmetro e ~${p.h} cm de altura` : `Recipiente com base de ~${p.w} × ${p.l} cm e ~${p.h} cm de altura`),
+    (p) => (p.w === p.l ? `Container with a base ~${p.w} cm across, ~${p.h} cm tall` : `Container with a base ~${p.w} × ${p.l} cm, ~${p.h} cm tall`),
+  ),
   cover_base: e((p) => `Peças para a sua base “${p.base}”`, (p) => `Parts for your base “${p.base}”`),
   cover_standalone: e(() => 'Peças avulsas', () => 'Standalone pieces'),
   cover_gauge: e(
@@ -204,6 +208,42 @@ export const MESSAGES: Record<string, Entry> = {
     () => 'Sew the tab’s other end to one end of the band, halfway up, and the button to the other end. The tab passes over or under the handle and buttons.',
   ),
   obj_extra_button: e(() => '1 botão de ~1,5 cm', () => '1 button, ~1.5 cm'),
+  recipe_container: e(() => 'Cesto ou pote', () => 'Basket or pot'),
+  piece_container: e(() => 'Cesto', () => 'Basket'),
+  piece_lid: e(() => 'Tampa', () => 'Lid'),
+  piece_handle: e(() => 'Alça', () => 'Handle'),
+  obj_sides_start: e(
+    () => 'Aqui começam as laterais: esta volta, pela alça de trás, marca a dobra entre a base e as laterais.',
+    () => 'The sides start here: this round, through the back loops, marks the fold between the base and the sides.',
+  ),
+  obj_handle_gaps: e(() => 'As duas aberturas desta volta são as alças.', () => 'The two openings in this round are the handles.'),
+  obj_handle_next: e(() => 'Nas aberturas, faça 1 pb em cada correntinha.', () => 'Over the openings, work 1 sc into each chain.'),
+  obj_handle_size: e((p) => `Cada alça fica com ~${p.cm} cm de abertura.`, (p) => `Each handle opening is ~${p.cm} cm wide.`),
+  obj_handle_too_low: e(() => 'Baixo demais para alças nas laterais: aumente a altura ou use uma alça por cima.', () => 'Too low for handles in the sides: make it taller or use a handle over the top.'),
+  obj_rim_slst: e(() => 'Para uma borda firme, faça mais 1 volta de pbx antes de arrematar.', () => 'For a firm rim, work one more round of sl st before fastening off.'),
+  obj_container_firm: e(
+    () => 'Para laterais firmes, use uma agulha um pouco menor que a de costume, ou fio duplo. Um papelão ou plástico no fundo ajuda a base a ficar plana.',
+    () => 'For firm sides, use a hook a little smaller than usual, or two strands of yarn. Card or plastic in the bottom helps the base stay flat.',
+  ),
+  obj_size_container_round: e(
+    (p) => `Tamanho: base de ~${p.d} cm de diâmetro, ~${p.h} cm de altura, boca de ~${p.t} cm.`,
+    (p) => `Size: base ~${p.d} cm across, ~${p.h} cm tall, ~${p.t} cm across the rim.`,
+  ),
+  obj_size_container_flat: e(
+    (p) => `Tamanho: base de ~${p.w} × ${p.l} cm, ~${p.h} cm de altura, boca de ~${p.tw} × ${p.tl} cm.`,
+    (p) => `Size: base ~${p.w} × ${p.l} cm, ~${p.h} cm tall, rim ~${p.tw} × ${p.tl} cm.`,
+  ),
+  obj_top_handle_how: e(
+    () => 'Costure as pontas da alça por dentro da borda, em lados opostos. Para ela ficar em pé, faça duas e costure uma na outra, ou passe um arame encapado por dentro.',
+    () => 'Sew the handle’s ends inside the rim, on opposite sides. To make it stand up, make two and sew them together, or run a covered wire inside.',
+  ),
+  obj_lid_lip: e(() => 'Esta volta, pela alça de trás, dobra a beirada da tampa para baixo.', () => 'This round, through the back loops, turns the lid’s edge down.'),
+  obj_lid_how: e(
+    () => 'A tampa encaixa por fora da borda. Para puxar, costure um botão ou uma bolinha no centro.',
+    () => 'The lid fits over the rim. For a knob, sew a button or a small ball in the centre.',
+  ),
+  connect_container: e(() => 'Fica em pé sozinho.', () => 'Stands on its own.'),
+  connect_container_lid: e(() => 'Fica em pé sozinho; a tampa encaixa por cima.', () => 'Stands on its own; the lid fits on top.'),
   connect_band: e(() => 'Fica justinha em volta do objeto: vista por baixo.', () => 'Fits snugly round the object: slide it on from below.'),
   connect_band_open: e(() => 'Envolve o objeto e fecha com a lingueta abotoada.', () => 'Wraps round the object and closes with the buttoned tab.'),
   row1_from_2nd: e(() => 'A partir da 2ª corr do gancho: ', () => 'Starting in the 2nd ch from the hook: '),

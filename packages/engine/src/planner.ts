@@ -30,7 +30,7 @@ export interface Cover {
   fit: Fit['mode'];
   heightCm: number;
   /** Objects: their size instead of a height (a round piece's width and length are its diameter). */
-  object?: { widthCm: number; lengthCm: number; band: boolean };
+  object?: { kind: 'flat' | 'band' | 'container'; widthCm: number; lengthCm: number; heightCm?: number };
   baseName?: string;
   gauge: Dims['gauge'];
   order: { id: string; title: Msg; minutes: number }[];
@@ -130,6 +130,15 @@ function assemblyRecipe(c: Ctx, s: Selection, recipes: RecipeDraft[]): RecipeDra
   if (c.ch.notCrochet.length) notes.push(m('asm_not_crochet'));
   const placements = recipes.flatMap((r) => r.placements);
   return draft('assembly', 'assembly', m('recipe_assembly'), c.dims.gauge.hookMm, { notes, placements });
+}
+
+/** An object's size for the cover: a round piece or base by its diameter. */
+function coverObject(c: Ctx): NonNullable<Cover['object']> {
+  const o = objectOf(c);
+  const plan = c.ch.template;
+  const kind = plan === 'band' ? 'band' : plan === 'container' ? 'container' : 'flat';
+  const lengthCm = o.shape === 'round' && kind !== 'band' ? o.widthCm : o.lengthCm;
+  return { kind, widthCm: o.widthCm, lengthCm, ...(kind === 'container' ? { heightCm: o.heightCm ?? 10 } : {}) };
 }
 
 export function generate(p: Project): Output {
@@ -283,7 +292,7 @@ export function generate(p: Project): Output {
       name: ch.name,
       fit: mode,
       heightCm: dims.heightCm,
-      ...(obj ? { object: { widthCm: objectOf(c).widthCm, lengthCm: objectOf(c).shape === 'round' && plan === 'flat_piece' ? objectOf(c).widthCm : objectOf(c).lengthCm, band: plan === 'band' } } : {}),
+      ...(obj ? { object: coverObject(c) } : {}),
       baseName: dims.baseName,
       gauge: dims.gauge,
       order: recipes.filter((r) => r.kind !== 'assembly').map((r) => ({ id: r.id, title: r.title, minutes: r.minutes })),

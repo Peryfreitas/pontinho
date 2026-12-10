@@ -119,6 +119,7 @@ const PART_NAMES: Partial<Record<BodyPlan, Partial<Record<(typeof BODY_PARTS)[nu
   half_fish: { body: 'torso', legs: 'fishTail' },
   flat_piece: { body: 'objectPiece' },
   band: { body: 'objectBand' },
+  container: { body: 'objectContainer' },
 };
 
 export default function App() {

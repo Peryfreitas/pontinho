@@ -143,12 +143,13 @@ export interface ExtraSpec {
  * - half_horse: the doll's head, torso and arms on a horse's body with four legs (a centaur);
  * - half_fish: the doll's head, torso and arms on a fish tail with a fin (a mermaid);
  * - flat_piece: not a character: a flat round, oval or rectangular piece (a coaster, a mat, a rug);
- * - band: not a character: a band that wraps an object (a mug sleeve, a cup cozy).
+ * - band: not a character: a band that wraps an object (a mug sleeve, a cup cozy);
+ * - container: not a character: a basket or pot, a flat base turned up into sides, with handles or a lid.
  */
-export type BodyPlan = 'chibi_standing' | 'round_feet' | 'four_legs' | 'half_horse' | 'half_fish' | 'flat_piece' | 'band';
-export const BODY_PLANS: BodyPlan[] = ['chibi_standing', 'round_feet', 'four_legs', 'half_horse', 'half_fish', 'flat_piece', 'band'];
+export type BodyPlan = 'chibi_standing' | 'round_feet' | 'four_legs' | 'half_horse' | 'half_fish' | 'flat_piece' | 'band' | 'container';
+export const BODY_PLANS: BodyPlan[] = ['chibi_standing', 'round_feet', 'four_legs', 'half_horse', 'half_fish', 'flat_piece', 'band', 'container'];
 /** The body plans that are objects, not characters: sized by their own measurements, with no face, hair or clothes. */
-export const OBJECT_PLANS: BodyPlan[] = ['flat_piece', 'band'];
+export const OBJECT_PLANS: BodyPlan[] = ['flat_piece', 'band', 'container'];
 
 /** One colour band of an object, with its width relative to the others. */
 export interface Stripe {
@@ -158,18 +159,30 @@ export interface Stripe {
 
 /** What a flat piece or a band is like. Sizes are the finished piece's, in cm. */
 export interface ObjectSpec {
-  /** Flat piece: round (rounds from the centre), oval (rounds around a chain) or rectangle (rows). Band: not used. */
+  /**
+   * Flat piece: round (rounds from the centre), oval (rounds around a chain) or rectangle (rows) · container: its base,
+   * all in rounds (a rectangle's with square corners) · band: not used.
+   */
   shape: 'round' | 'oval' | 'rect';
-  /** Flat piece: width (a round piece's diameter; a rectangle's starting chain) · band: the object's diameter at the bottom. */
+  /**
+   * Flat piece: width (a round piece's diameter; a rectangle's starting chain) · band: the object's diameter at the
+   * bottom · container: the base's width (a round base's diameter).
+   */
   widthCm: number;
-  /** Flat piece: length (an oval's long side; a rectangle's rows) · band: its height. */
+  /** Flat piece: length (an oval's long side; a rectangle's rows) · band: its height · container: the base's length. */
   lengthCm: number;
-  /** Band: the object's diameter at the top, when it widens or narrows (a paper cup). */
+  /** Band: the object's diameter at the top, when it widens or narrows (a paper cup) · container: the rim's width. */
   topCm?: number;
-  /** Colour bands: from the centre out (round, oval), along the rows (rectangle), from the bottom up (band). */
+  /** Container: the height of its sides. */
+  heightCm?: number;
+  /** Colour bands: from the centre out (round, oval), along the rows (rectangle), from the bottom up (band, container's sides). */
   stripes: Stripe[];
-  /** A last round in another colour; around a rectangle, a round all along its edges; on a band, both rims. */
+  /** A last round in another colour; around a rectangle, a round all along its edges; on a band, both rims; a container's rim. */
   edge?: string;
+  /** Container: two handles cut into the sides near the rim, or one handle over the top. */
+  handles?: 'none' | 'sides' | 'top';
+  /** Container: a lid that fits over the rim. */
+  lid?: boolean;
   /** Rectangle: fringe at both ends, knotted into the stitches. */
   fringe?: { color: string; lengthCm: number };
   /** Band: a closed ring, or open where a mug's handle passes and closed with a buttoned tab. */

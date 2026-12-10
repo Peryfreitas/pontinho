@@ -201,8 +201,11 @@ function tidy(rs: Run[], labOf?: (i: number) => ArrayLike<number>): Run[] {
  * - A mug's handle: columns on one side that the object fills only partly; the band is then open for it.
  * - Colours: rings from the centre out (round, oval), bands along the rows (rectangle) or from the bottom up (band); on
  *   a band, the object's own colour above and below it is left out, and matching thin rims are its edge.
+ * - A container, seen from the side: its rim 12 cm across, its base and height in proportion; loops that stand out of
+ *   its sides below the rim are side handles, a thin arch over the rim a handle over the top; colours from the bottom
+ *   up, a thin last one its rim.
  */
-export function objectFromAnalysis(a: Analysis, plan: 'flat_piece' | 'band'): ObjectSpec {
+export function objectFromAnalysis(a: Analysis, plan: 'flat_piece' | 'band' | 'container'): ObjectSpec {
   const w = a.width;
   const h = a.index.length / w;
   const { top: T, bottom: B, left: L, right: R } = a.measures;
@@ -231,9 +234,117 @@ export function objectFromAnalysis(a: Analysis, plan: 'flat_piece' | 'band'): Ob
     return c;
   };
   const half = (x: number) => Math.max(1, Math.round(x * 2) / 2);
+  const clampTo = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x));
   const toStripes = (rs: { i: number; n: number }[]): Stripe[] => rs.map((r) => ({ color: id(r.i), share: r.n }));
   const labOf = (i: number) => a.swatches[i].lab;
   const runs = (cols: (number | undefined)[]) => tidy(rawRuns(cols), labOf);
+
+  if (plan === 'container') return containerFrom();
+
+  function containerFrom(): ObjectSpec {
+    // Its body: the rows down the middle column (the fullest in the middle third) without a break; above it, a handle.
+    let mid = Math.round((L + R) / 2), most = -1;
+    for (let x = Math.round(L + (R - L) / 3); x <= Math.round(R - (R - L) / 3); x++) {
+      const f = fillCol(x, T, B);
+      if (f > most) (most = f), (mid = x);
+    }
+    let top = T, bottom = T, best = 0;
+    for (let y = T; y <= B; ) {
+      if (!on(mid, y)) { y++; continue; }
+      let e = y;
+      while (e < B && on(mid, e + 1)) e++;
+      if (e - y + 1 > best) (best = e - y + 1), (top = y), (bottom = e);
+      y = e + 1;
+    }
+    // A handle's arch closes a pocket of background over the rim, which the cut-out keeps: down the middle column, a
+    // colour found nowhere in the lower half of the body, under something else (the arch), narrowing to the top.
+    const at = (x: number, y: number) => a.index[y * w + x];
+    const lower = new Set<number>();
+    for (let y = Math.round((top + bottom) / 2); y <= bottom; y++) lower.add(at(mid, y));
+    let pocket: number | undefined;
+    const down = rawRuns(Array.from({ length: Math.round(0.6 * (bottom - top + 1)) }, (_, k) => at(mid, top + k)));
+    for (const r of down.slice(1, 4)) {
+      if (lower.has(r.i) || r.n < 0.1 * (bottom - top + 1)) continue;
+      const across = (y: number) => {
+        let x0 = mid, x1 = mid;
+        while (x0 > L && at(x0 - 1, y) === r.i) x0--;
+        while (x1 < R && at(x1 + 1, y) === r.i) x1++;
+        return x1 - x0 + 1;
+      };
+      const k = Math.max(1, Math.round(0.15 * r.n));
+      if (across(top + r.at + k) < 0.7 * across(top + r.end - 1 - k)) {
+        pocket = r.i;
+        top += r.end;
+        break;
+      }
+    }
+    const H = bottom - top + 1;
+    // Its sides, row by row (the outermost pixels), and a straight line fitted to each side's lower part, below any
+    // handles and above a rounded bottom.
+    const left: number[] = [], right: number[] = [];
+    for (let y = top; y <= bottom; y++) {
+      let x0 = L, x1 = R;
+      while (x0 < R && !on(x0, y)) x0++;
+      while (x1 > L && !on(x1, y)) x1--;
+      left.push(x0), right.push(x1);
+    }
+    const fit = (xs: number[]) => {
+      const k0 = Math.round(0.45 * H), k1 = Math.max(k0 + 1, Math.round(0.9 * H));
+      let n = 0, sk = 0, sx = 0, skk = 0, skx = 0;
+      for (let k = k0; k < k1; k++) (n++, (sk += k), (sx += xs[k]), (skk += k * k), (skx += k * xs[k]));
+      const slope = n > 1 && n * skk - sk * sk ? (n * skx - sk * sx) / (n * skk - sk * sk) : 0;
+      const at0 = (sx - slope * sk) / Math.max(1, n);
+      return (k: number) => at0 + slope * k;
+    };
+    const fl = fit(left), fr = fit(right);
+    // How far each side stands out of its line: a handle stands out below the rim, not at it (a bowl widens to it).
+    const rim = Math.max(2, Math.round(0.03 * H));
+    const median = (v: number[]) => [...v].sort((p, q) => p - q)[Math.floor(v.length / 2)];
+    const topW = median(Array.from({ length: rim }, (_, k) => right[k + 1] - left[k + 1] + 1));
+    const out = (side: number[], line: (k: number) => number, sign: number) => {
+      const ex = side.slice(0, Math.round(0.45 * H)).map((x, k) => sign * (line(k) - x));
+      const big = Math.max(0, ...ex);
+      const atRim = Math.max(0, ...ex.slice(0, rim));
+      return { big, wide: ex.filter((e) => e >= 0.5 * big).length, atRim };
+    };
+    const sides = [out(left, fl, 1), out(right, fr, -1)].some((o) => o.big >= 0.08 * topW && o.wide >= 0.05 * H && o.atRim < 0.5 * o.big);
+    // Over the rim: a thin arch (contents would fill more).
+    let above = 0, fillAbove = 0;
+    for (let y = T; y < top; y++) {
+      let n = 0;
+      for (let x = L; x <= R; x++) n += on(x, y) && at(x, y) !== pocket ? 1 : 0;
+      if (n > 0) (above++, (fillAbove += n / (R - L + 1)));
+    }
+    const arch = above >= 0.06 * H && fillAbove / Math.max(1, above) <= 0.35;
+    const bottomW = fr(H - 1) - fl(H - 1) + 1;
+    // Colours from the bottom up, across the middle of each row (clear of its outline and handles).
+    const rows: (number | undefined)[] = [];
+    for (let k = H - 1; k >= 0; k--) {
+      const x0 = Math.max(left[k], fl(k)), x1 = Math.min(right[k], fr(k));
+      const inset = 0.1 * (x1 - x0);
+      rows.push(x1 - x0 > 4 ? colourOf(Math.round(x0 + inset), Math.round(x1 - inset), top + k, top + k) : undefined);
+    }
+    let rs = runs(rows);
+    let edge: string | undefined;
+    const last = rs[rs.length - 1];
+    if (rs.length >= 2 && last.n <= 0.08 * H && last.i !== rs[rs.length - 2].i) {
+      edge = id(last.i);
+      rs = rs.slice(0, -1);
+    }
+    const D = 12;
+    const ratio = topW / Math.max(1, bottomW);
+    const base = clampTo(half(D / ratio), 3, 40);
+    return {
+      shape: 'round',
+      widthCm: base,
+      lengthCm: base,
+      heightCm: clampTo(half((D * H) / Math.max(1, topW)), 1, 40),
+      ...(Math.abs(ratio - 1) > 0.06 ? { topCm: D } : {}),
+      stripes: toStripes(rs),
+      ...(edge ? { edge } : {}),
+      handles: sides ? 'sides' : arch ? 'top' : 'none',
+    };
+  }
 
   if (plan === 'band') {
     // The object's columns: those it fills nearly top to bottom (a handle's loop fills a part).
@@ -382,7 +493,7 @@ export function objectFromAnalysis(a: Analysis, plan: 'flat_piece' | 'band'): Ob
 export function specFromAnalysis(a: Analysis, heightCm: number, name: { pt: string; en: string }, plan: BodyPlan = 'chibi_standing'): CharacterSpec {
   const id = (role: Role) => (a.roles[role] !== undefined ? a.palette[a.roles[role]!].id : undefined);
   const skin = id('skin') ?? 'skin_light';
-  if (plan === 'flat_piece' || plan === 'band') {
+  if (plan === 'flat_piece' || plan === 'band' || plan === 'container') {
     const object = objectFromAnalysis(a, plan);
     const first = object.stripes[0]?.color ?? skin;
     return {
