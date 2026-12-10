@@ -19,7 +19,8 @@ export interface Helper {
 
 export const HELPERS: Record<HelperId, Helper> = {
   // A better cut-out for busy, dark or photographed backgrounds.
-  cutout: { repo: 'briaai/RMBG-1.4', files: ['config.json', 'preprocessor_config.json', 'onnx/model_quantized.onnx'], mb: 44, licence: 'BRIA RMBG-1.4 (non-commercial)' },
+  // Its config is given in code (worker.ts), so config.json is never downloaded.
+  cutout: { repo: 'briaai/RMBG-1.4', files: ['preprocessor_config.json', 'onnx/model_quantized.onnx'], mb: 44, licence: 'BRIA RMBG-1.4 (non-commercial)' },
   // Tap to trace: the part under her finger, by shape as well as colour.
   trace: {
     repo: 'Xenova/slimsam-77-uniform',
