@@ -1,6 +1,6 @@
 /** From the picture's analysis to a first character description, which she then checks and edits. */
 import type { CharacterSpec, GarmentSpec, PaletteColor } from '@pontinho/engine';
-import { bodyWidthByColour, colours, faceEnd, flare, guessRoles, hairBelowNeck, measure, suggestProportions, type Img, type Mask, type Measures, type Role, type Swatch } from './analyze';
+import { bodyWidthByColour, colours, faceEnd, flare, guessRoles, hairBelowNeck, measure, shapeClues, suggestProportions, type Img, type Mask, type Measures, type Role, type Swatch } from './analyze';
 import { picturePalette } from './colorNames';
 
 /** What she keeps of a picture: the scaled-down image, her cut-out and her guide lines. */
@@ -12,6 +12,16 @@ export interface SavedPicture {
   guides: { neck?: number; legs?: number | null };
 }
 
+/**
+ * What may be wrong with the picture, said to her before the recipe:
+ * - not_standing_doll: more than three things touch the ground, or it is much wider than tall (an animal on four legs,
+ *   a rug, a mug sleeve): the recipe will be a standing doll anyway;
+ * - touches_edge: cut off by the picture's edge (feet or head missing);
+ * - two_characters: two big separate figures (frame the one she wants);
+ * - small: the character fills little of the picture (colours and sizes get rough).
+ */
+export type PictureWarning = { code: 'not_standing_doll' | 'touches_edge' | 'two_characters' | 'small' };
+
 export interface Analysis {
   measures: Measures;
   swatches: Swatch[];
@@ -22,6 +32,7 @@ export interface Analysis {
   hairShare: number;
   flare: number;
   palette: PaletteColor[];
+  warnings: PictureWarning[];
 }
 
 export function analyse(img: Img, lab: Float32Array, mask: Mask, guides: SavedPicture['guides']): Analysis | null {
@@ -30,23 +41,42 @@ export function analyse(img: Img, lab: Float32Array, mask: Mask, guides: SavedPi
   if (!first) return null;
   const { swatches, index } = colours(lab, mask, w, h);
   let m = first;
-  let roles = guessRoles(index, w, h, m);
-  // Long hair hides the neck in the outline: when the face's colour ends higher up, the head ends there.
+  let roles = guessRoles(index, w, h, m, swatches);
+  // Long hair, wings or raised arms hide the neck in the outline: when the face's colour ends clearly elsewhere, the
+  // head ends there.
   if (guides.neck === undefined && roles.skin !== undefined) {
-    const chin = faceEnd(index, w, m, roles.skin);
-    if (chin !== null && chin < m.neck - 0.03 * (m.bottom - m.top)) {
+    const chin = faceEnd(index, w, m, roles.skin, roles.hair);
+    const H = m.bottom - m.top;
+    // Raised a lot (long hair), lowered a little only (wings or raised arms join just below the chin; a big drop means
+    // the skin's colour was misread).
+    if (chin !== null && (chin < m.neck - 0.03 * H || (chin > m.neck + 0.03 * H && chin <= m.neck + 0.1 * H))) {
       m = measure(mask, w, h, { ...guides, neck: chin }) ?? m;
       m = { ...m, neckFound: true };
-      roles = guessRoles(index, w, h, m);
+      roles = guessRoles(index, w, h, m, swatches);
     }
   }
   // Arms and held things touching the body widen its outline: the width of the top's colour is steadier.
   const byColour = roles.top !== undefined ? bodyWidthByColour(index, w, m, swatches, roles.top) : 0;
   const bodyW = byColour >= 0.25 * m.headW ? Math.min(byColour, m.bodyW) : m.bodyW;
-  const measures = { ...m, bodyW, ratio: bodyW / m.headW, proportions: suggestProportions(m.headH / (m.bottom - m.top + 1), bodyW / m.headW) };
-  // A skirt widens below the waist. Measured on the colours when it can be: hanging arms widen the outline too.
-  const lowerW = roles.bottom !== undefined && bodyW !== m.bodyW ? bodyWidthByColour(index, w, measures, swatches, roles.bottom, 0.75, 0.97) : 0;
-  const widening = lowerW ? lowerW / bodyW : flare(mask, w, measures);
+  const measures = { ...m, bodyW, ratio: bodyW / m.headW, proportions: suggestProportions(m.headH / (m.bottom - m.headTop + 1), bodyW / m.headW) };
+  // A skirt widens below the waist: the bottom's colour is wider at its hem than higher up (or than the top, when the
+  // bottom's colour starts lower). Measured on the colours when it can be: hanging arms and held things widen the
+  // outline too; shorts keep their width.
+  // Compared with the top, the hips' allowance (shorts are a little wider than a top) is left out. A bottom of the
+  // hair's colour is fur, not a skirt.
+  const upperW = byColour >= 0.25 * m.headW ? byColour : bodyW;
+  const clothBottom = roles.bottom !== undefined && roles.bottom !== roles.hair;
+  const lowerW = clothBottom ? bodyWidthByColour(index, w, measures, swatches, roles.bottom!, 0.85, 0.97, true) : 0;
+  const midW = clothBottom ? bodyWidthByColour(index, w, measures, swatches, roles.bottom!, 0.5, 0.65, true) : 0;
+  const widening = lowerW ? lowerW / (midW >= 0.25 * m.headW ? midW : 1.15 * upperW) : roles.bottom !== undefined && !clothBottom ? 1 : flare(mask, w, measures);
+  // Clues from the outline as first found (before the face's colour moved the neck).
+  const clues = shapeClues(mask, w, h, first);
+  const warnings: PictureWarning[] = [];
+  const noNeckOnABase = !first.neckFound && clues.ground >= 0.5;
+  if (clues.parts < 2 && (clues.feet > 3 || clues.aspect > 1.15 || noNeckOnABase)) warnings.push({ code: 'not_standing_doll' });
+  if (clues.edge) warnings.push({ code: 'touches_edge' });
+  if (clues.parts >= 2) warnings.push({ code: 'two_characters' });
+  if (clues.small) warnings.push({ code: 'small' });
   return {
     measures,
     swatches,
@@ -55,6 +85,7 @@ export function analyse(img: Img, lab: Float32Array, mask: Mask, guides: SavedPi
     hairShare: roles.hair !== undefined ? hairBelowNeck(index, w, measures, roles.hair) : 0,
     flare: widening,
     palette: picturePalette(swatches),
+    warnings,
   };
 }
 

@@ -1,0 +1,1250 @@
+{
+ "when": "2026-12-10T00:38:15.430Z",
+ "scores": [
+  {
+   "id": "control",
+   "title": "Base doll (control)",
+   "cutAuto": 0.9771880947783632,
+   "cutUsed": 0.9771880947783632,
+   "extras": [
+    0,
+    0
+   ],
+   "warnedRight": [
+    0,
+    0
+   ],
+   "falseAlarms": [],
+   "neck": true,
+   "legs": false,
+   "proportions": true,
+   "headShape": true,
+   "hair": true,
+   "colours": [
+    5,
+    6
+   ],
+   "skirt": true
+  },
+  {
+   "id": "long-hair",
+   "title": "Long hair (supported element)",
+   "cutAuto": 0.9714656903271525,
+   "cutUsed": 0.9714656903271525,
+   "extras": [
+    0,
+    0
+   ],
+   "warnedRight": [
+    0,
+    0
+   ],
+   "falseAlarms": [],
+   "neck": true,
+   "legs": false,
+   "proportions": true,
+   "headShape": true,
+   "hair": true,
+   "colours": [
+    4,
+    6
+   ],
+   "skirt": true
+  },
+  {
+   "id": "skirt",
+   "title": "Skirt (supported element)",
+   "cutAuto": 0.9880470067188404,
+   "cutUsed": 0.9880470067188404,
+   "extras": [
+    0,
+    0
+   ],
+   "warnedRight": [
+    0,
+    0
+   ],
+   "falseAlarms": [],
+   "neck": true,
+   "legs": true,
+   "proportions": true,
+   "headShape": true,
+   "hair": true,
+   "colours": [
+    4,
+    6
+   ],
+   "skirt": false
+  },
+  {
+   "id": "hat",
+   "title": "Brim hat",
+   "cutAuto": 0.9788571839976962,
+   "cutUsed": 0.9788571839976962,
+   "extras": [
+    0,
+    1
+   ],
+   "warnedRight": [
+    0,
+    0
+   ],
+   "falseAlarms": [],
+   "neck": false,
+   "legs": false,
+   "proportions": false,
+   "headShape": true,
+   "hair": true,
+   "colours": [
+    1,
+    6
+   ],
+   "skirt": true
+  },
+  {
+   "id": "crown",
+   "title": "Crown",
+   "cutAuto": 0.9768556701030928,
+   "cutUsed": 0.9768556701030928,
+   "extras": [
+    0,
+    1
+   ],
+   "warnedRight": [
+    0,
+    0
+   ],
+   "falseAlarms": [],
+   "neck": true,
+   "legs": false,
+   "proportions": true,
+   "headShape": false,
+   "hair": true,
+   "colours": [
+    5,
+    6
+   ],
+   "skirt": true
+  },
+  {
+   "id": "bow",
+   "title": "Hair bow",
+   "cutAuto": 0.9769552693081146,
+   "cutUsed": 0.9769552693081146,
+   "extras": [
+    0,
+    1
+   ],
+   "warnedRight": [
+    0,
+    0
+   ],
+   "falseAlarms": [],
+   "neck": true,
+   "legs": false,
+   "proportions": true,
+   "headShape": true,
+   "hair": true,
+   "colours": [
+    4,
+    6
+   ],
+   "skirt": true
+  },
+  {
+   "id": "cat-ears-tail",
+   "title": "Cat ears and tail",
+   "cutAuto": 0.9774903981720064,
+   "cutUsed": 0.9774903981720064,
+   "extras": [
+    0,
+    2
+   ],
+   "warnedRight": [
+    0,
+    0
+   ],
+   "falseAlarms": [],
+   "neck": true,
+   "legs": false,
+   "proportions": true,
+   "headShape": false,
+   "hair": true,
+   "colours": [
+    5,
+    6
+   ],
+   "skirt": true
+  },
+  {
+   "id": "horns",
+   "title": "Horns",
+   "cutAuto": 0.9763014351533125,
+   "cutUsed": 0.9763014351533125,
+   "extras": [
+    0,
+    1
+   ],
+   "warnedRight": [
+    0,
+    0
+   ],
+   "falseAlarms": [],
+   "neck": true,
+   "legs": false,
+   "proportions": true,
+   "headShape": false,
+   "hair": true,
+   "colours": [
+    4,
+    6
+   ],
+   "skirt": true
+  },
+  {
+   "id": "bat-wings",
+   "title": "Bat wings",
+   "cutAuto": 0.9771035700769521,
+   "cutUsed": 0.9771035700769521,
+   "extras": [
+    0,
+    1
+   ],
+   "warnedRight": [
+    0,
+    0
+   ],
+   "falseAlarms": [],
+   "neck": true,
+   "legs": false,
+   "proportions": true,
+   "headShape": true,
+   "hair": false,
+   "colours": [
+    3,
+    6
+   ],
+   "skirt": true
+  },
+  {
+   "id": "fairy-wings",
+   "title": "Pale fairy wings",
+   "cutAuto": 0.9802228116710875,
+   "cutUsed": 0.9802228116710875,
+   "extras": [
+    0,
+    1
+   ],
+   "warnedRight": [
+    0,
+    0
+   ],
+   "falseAlarms": [],
+   "neck": true,
+   "legs": false,
+   "proportions": true,
+   "headShape": true,
+   "hair": true,
+   "colours": [
+    4,
+    6
+   ],
+   "skirt": true
+  },
+  {
+   "id": "four-arms",
+   "title": "Extra pair of arms",
+   "cutAuto": 0.9712858926342073,
+   "cutUsed": 0.9712858926342073,
+   "extras": [
+    0,
+    1
+   ],
+   "warnedRight": [
+    0,
+    0
+   ],
+   "falseAlarms": [],
+   "neck": true,
+   "legs": false,
+   "proportions": true,
+   "headShape": true,
+   "hair": true,
+   "colours": [
+    4,
+    6
+   ],
+   "skirt": true
+  },
+  {
+   "id": "sword",
+   "title": "Sword in hand",
+   "cutAuto": 0.9763858263678785,
+   "cutUsed": 0.9763858263678785,
+   "extras": [
+    0,
+    1
+   ],
+   "warnedRight": [
+    0,
+    0
+   ],
+   "falseAlarms": [],
+   "neck": true,
+   "legs": false,
+   "proportions": true,
+   "headShape": true,
+   "hair": true,
+   "colours": [
+    4,
+    6
+   ],
+   "skirt": true
+  },
+  {
+   "id": "shield",
+   "title": "Round shield",
+   "cutAuto": 0.9794873095159614,
+   "cutUsed": 0.9794873095159614,
+   "extras": [
+    0,
+    1
+   ],
+   "warnedRight": [
+    0,
+    0
+   ],
+   "falseAlarms": [],
+   "neck": true,
+   "legs": false,
+   "proportions": true,
+   "headShape": true,
+   "hair": true,
+   "colours": [
+    4,
+    6
+   ],
+   "skirt": true
+  },
+  {
+   "id": "staff",
+   "title": "Staff taller than the doll",
+   "cutAuto": 0.9794128395663296,
+   "cutUsed": 0.9794128395663296,
+   "extras": [
+    0,
+    1
+   ],
+   "warnedRight": [
+    0,
+    0
+   ],
+   "falseAlarms": [],
+   "neck": true,
+   "legs": false,
+   "proportions": true,
+   "headShape": false,
+   "hair": false,
+   "colours": [
+    5,
+    6
+   ],
+   "skirt": true
+  },
+  {
+   "id": "football",
+   "title": "Football held (engine knows this one)",
+   "cutAuto": 0.9708681400021149,
+   "cutUsed": 0.9708681400021149,
+   "extras": [
+    0,
+    1
+   ],
+   "warnedRight": [
+    0,
+    0
+   ],
+   "falseAlarms": [],
+   "neck": true,
+   "legs": false,
+   "proportions": true,
+   "headShape": true,
+   "hair": true,
+   "colours": [
+    4,
+    6
+   ],
+   "skirt": true
+  },
+  {
+   "id": "handbag",
+   "title": "Handbag",
+   "cutAuto": 0.9752292858822608,
+   "cutUsed": 0.9752292858822608,
+   "extras": [
+    0,
+    1
+   ],
+   "warnedRight": [
+    0,
+    0
+   ],
+   "falseAlarms": [],
+   "neck": true,
+   "legs": false,
+   "proportions": true,
+   "headShape": true,
+   "hair": true,
+   "colours": [
+    5,
+    6
+   ],
+   "skirt": true
+  },
+  {
+   "id": "cape",
+   "title": "Cape and crown",
+   "cutAuto": 0.9934640522875817,
+   "cutUsed": 0.9934640522875817,
+   "extras": [
+    0,
+    1
+   ],
+   "warnedRight": [
+    0,
+    0
+   ],
+   "falseAlarms": [],
+   "neck": true,
+   "legs": false,
+   "proportions": true,
+   "headShape": false,
+   "hair": true,
+   "colours": [
+    4,
+    6
+   ],
+   "skirt": true
+  },
+  {
+   "id": "scarf",
+   "title": "Scarf",
+   "cutAuto": 0.9776617667261986,
+   "cutUsed": 0.9776617667261986,
+   "extras": [
+    0,
+    1
+   ],
+   "warnedRight": [
+    0,
+    0
+   ],
+   "falseAlarms": [],
+   "neck": true,
+   "legs": false,
+   "proportions": true,
+   "headShape": true,
+   "hair": true,
+   "colours": [
+    5,
+    6
+   ],
+   "skirt": false
+  },
+  {
+   "id": "glasses",
+   "title": "Glasses",
+   "cutAuto": 0.9771880947783632,
+   "cutUsed": 0.9771880947783632,
+   "extras": [
+    0,
+    1
+   ],
+   "warnedRight": [
+    0,
+    0
+   ],
+   "falseAlarms": [],
+   "neck": false,
+   "legs": false,
+   "proportions": false,
+   "headShape": true,
+   "hair": true,
+   "colours": [
+    3,
+    6
+   ],
+   "skirt": true
+  },
+  {
+   "id": "anime-eyes",
+   "title": "Big anime eyes",
+   "cutAuto": 0.9771880947783632,
+   "cutUsed": 0.9771880947783632,
+   "extras": [
+    0,
+    1
+   ],
+   "warnedRight": [
+    0,
+    0
+   ],
+   "falseAlarms": [],
+   "neck": true,
+   "legs": false,
+   "proportions": true,
+   "headShape": true,
+   "hair": true,
+   "colours": [
+    5,
+    6
+   ],
+   "skirt": true
+  },
+  {
+   "id": "cyclops",
+   "title": "One big eye",
+   "cutAuto": 0.9771880947783632,
+   "cutUsed": 0.9771880947783632,
+   "extras": [
+    0,
+    1
+   ],
+   "warnedRight": [
+    0,
+    0
+   ],
+   "falseAlarms": [],
+   "neck": false,
+   "legs": false,
+   "proportions": false,
+   "headShape": true,
+   "hair": true,
+   "colours": [
+    3,
+    6
+   ],
+   "skirt": true
+  },
+  {
+   "id": "bear",
+   "title": "Standing teddy bear (no clothes)",
+   "cutAuto": 0.9773213075439237,
+   "cutUsed": 0.9773213075439237,
+   "extras": [
+    0,
+    3
+   ],
+   "warnedRight": [
+    0,
+    0
+   ],
+   "falseAlarms": [],
+   "neck": false,
+   "legs": false,
+   "proportions": true,
+   "headShape": true,
+   "hair": true,
+   "colours": [
+    3,
+    5
+   ],
+   "skirt": true
+  },
+  {
+   "id": "cat-side",
+   "title": "Cat on four legs, side view",
+   "cutAuto": 0.984989162434085,
+   "cutUsed": 0.984989162434085,
+   "extras": [
+    0,
+    1
+   ],
+   "warnedRight": [
+    0,
+    1
+   ],
+   "falseAlarms": []
+  },
+  {
+   "id": "octopus",
+   "title": "Octopus",
+   "cutAuto": 0.9808454752700961,
+   "cutUsed": 0.9808454752700961,
+   "extras": [
+    0,
+    1
+   ],
+   "warnedRight": [
+    0,
+    1
+   ],
+   "falseAlarms": []
+  },
+  {
+   "id": "mug-sleeve",
+   "title": "Mug sleeve (cozy) on a mug",
+   "cutAuto": 0.9719424916080815,
+   "cutUsed": 0.9719424916080815,
+   "extras": [
+    0,
+    1
+   ],
+   "warnedRight": [
+    0,
+    1
+   ],
+   "falseAlarms": []
+  },
+  {
+   "id": "rug",
+   "title": "Small striped rug, seen from above",
+   "cutAuto": 0.9976234865091885,
+   "cutUsed": 0.9976234865091885,
+   "extras": [
+    0,
+    1
+   ],
+   "warnedRight": [
+    0,
+    1
+   ],
+   "falseAlarms": []
+  },
+  {
+   "id": "coaster",
+   "title": "Round mandala coaster",
+   "cutAuto": 0.9883473248966295,
+   "cutUsed": 0.9883473248966295,
+   "extras": [
+    0,
+    1
+   ],
+   "warnedRight": [
+    0,
+    1
+   ],
+   "falseAlarms": []
+  },
+  {
+   "id": "basket",
+   "title": "Basket with handles",
+   "cutAuto": 0.9829535448878245,
+   "cutUsed": 0.9829535448878245,
+   "extras": [
+    0,
+    1
+   ],
+   "warnedRight": [
+    0,
+    1
+   ],
+   "falseAlarms": []
+  },
+  {
+   "id": "cactus",
+   "title": "Cactus in a pot",
+   "cutAuto": 0.9920108998575586,
+   "cutUsed": 0.9920108998575586,
+   "extras": [
+    0,
+    1
+   ],
+   "warnedRight": [
+    0,
+    1
+   ],
+   "falseAlarms": []
+  },
+  {
+   "id": "beanie",
+   "title": "Beanie on its own",
+   "cutAuto": 0.9920506769345423,
+   "cutUsed": 0.9920506769345423,
+   "extras": [
+    0,
+    1
+   ],
+   "warnedRight": [
+    0,
+    1
+   ],
+   "falseAlarms": []
+  },
+  {
+   "id": "flat-no-lines",
+   "title": "No outlines, flat colours",
+   "cutAuto": 0.5868103882258876,
+   "cutUsed": 0.9071559930765902,
+   "extras": [
+    0,
+    0
+   ],
+   "warnedRight": [
+    0,
+    0
+   ],
+   "falseAlarms": [],
+   "neck": true,
+   "legs": false,
+   "proportions": true,
+   "headShape": true,
+   "hair": true,
+   "colours": [
+    4,
+    6
+   ],
+   "skirt": true
+  },
+  {
+   "id": "soft-shading",
+   "title": "Soft 3D-style shading",
+   "cutAuto": 0.9370836417468542,
+   "cutUsed": 0.9370836417468542,
+   "extras": [
+    0,
+    0
+   ],
+   "warnedRight": [
+    0,
+    0
+   ],
+   "falseAlarms": [],
+   "neck": true,
+   "legs": true,
+   "proportions": true,
+   "headShape": true,
+   "hair": true,
+   "colours": [
+    4,
+    6
+   ],
+   "skirt": true
+  },
+  {
+   "id": "solid-colour-bg",
+   "title": "Plain coloured background",
+   "cutAuto": 0.9776465393531295,
+   "cutUsed": 0.9776465393531295,
+   "extras": [
+    0,
+    0
+   ],
+   "warnedRight": [
+    0,
+    0
+   ],
+   "falseAlarms": [],
+   "neck": true,
+   "legs": false,
+   "proportions": true,
+   "headShape": true,
+   "hair": true,
+   "colours": [
+    5,
+    6
+   ],
+   "skirt": true
+  },
+  {
+   "id": "gradient-bg",
+   "title": "Gradient background",
+   "cutAuto": 0.9778336001766686,
+   "cutUsed": 0.9778336001766686,
+   "extras": [
+    0,
+    0
+   ],
+   "warnedRight": [
+    0,
+    0
+   ],
+   "falseAlarms": [],
+   "neck": true,
+   "legs": false,
+   "proportions": true,
+   "headShape": true,
+   "hair": true,
+   "colours": [
+    5,
+    6
+   ],
+   "skirt": true
+  },
+  {
+   "id": "transparent",
+   "title": "Transparent PNG",
+   "cutAuto": 0.9983637081758168,
+   "cutUsed": 0.9983637081758168,
+   "extras": [
+    0,
+    0
+   ],
+   "warnedRight": [
+    0,
+    0
+   ],
+   "falseAlarms": [],
+   "neck": true,
+   "legs": true,
+   "proportions": true,
+   "headShape": true,
+   "hair": true,
+   "colours": [
+    6,
+    6
+   ],
+   "skirt": true
+  },
+  {
+   "id": "busy-bg",
+   "title": "Busy background (a room)",
+   "cutAuto": 0.6963846894843415,
+   "cutUsed": 0.7267315350823172,
+   "extras": [
+    0,
+    0
+   ],
+   "warnedRight": [
+    0,
+    0
+   ],
+   "falseAlarms": [],
+   "neck": true,
+   "legs": false,
+   "proportions": true,
+   "headShape": true,
+   "hair": true,
+   "colours": [
+    4,
+    6
+   ],
+   "skirt": true
+  },
+  {
+   "id": "white-on-white",
+   "title": "White top on a white background",
+   "cutAuto": 0.7046284475848351,
+   "cutUsed": 0.9415083218726319,
+   "extras": [
+    0,
+    0
+   ],
+   "warnedRight": [
+    0,
+    0
+   ],
+   "falseAlarms": [],
+   "neck": true,
+   "legs": false,
+   "proportions": true,
+   "headShape": true,
+   "hair": true,
+   "colours": [
+    5,
+    6
+   ],
+   "skirt": true
+  },
+  {
+   "id": "dark-on-dark",
+   "title": "Black hair on a dark background",
+   "cutAuto": 0.7023468222757834,
+   "cutUsed": 0.9013704466377902,
+   "extras": [
+    0,
+    0
+   ],
+   "warnedRight": [
+    0,
+    0
+   ],
+   "falseAlarms": [],
+   "neck": false,
+   "legs": false,
+   "proportions": true,
+   "headShape": true,
+   "hair": false,
+   "colours": [
+    3,
+    6
+   ],
+   "skirt": true
+  },
+  {
+   "id": "crochet-photo",
+   "title": "Photo of a crochet doll (texture, shadow, noise, JPEG)",
+   "cutAuto": 0.37460486277290317,
+   "cutUsed": 0.7696876841484973,
+   "extras": [
+    0,
+    0
+   ],
+   "warnedRight": [
+    0,
+    0
+   ],
+   "falseAlarms": [],
+   "neck": false,
+   "legs": false,
+   "proportions": true,
+   "headShape": true,
+   "hair": true,
+   "colours": [
+    4,
+    6
+   ],
+   "skirt": true
+  },
+  {
+   "id": "small-in-frame",
+   "title": "Doll small in the picture",
+   "cutAuto": 0.2225136612021858,
+   "cutUsed": 0.8524782317481581,
+   "extras": [
+    0,
+    0
+   ],
+   "warnedRight": [
+    0,
+    1
+   ],
+   "falseAlarms": [],
+   "neck": true,
+   "legs": false,
+   "proportions": true,
+   "headShape": true,
+   "hair": true,
+   "colours": [
+    5,
+    6
+   ],
+   "skirt": true
+  },
+  {
+   "id": "cropped-feet",
+   "title": "Feet cut off by the frame",
+   "cutAuto": 0.9807041804063398,
+   "cutUsed": 0.9807041804063398,
+   "extras": [
+    0,
+    0
+   ],
+   "warnedRight": [
+    0,
+    1
+   ],
+   "falseAlarms": [],
+   "neck": true,
+   "legs": false,
+   "proportions": true,
+   "headShape": true,
+   "hair": true,
+   "colours": [
+    4,
+    6
+   ],
+   "skirt": true
+  },
+  {
+   "id": "two-characters",
+   "title": "Two characters side by side",
+   "cutAuto": 0.9689076551875411,
+   "cutUsed": 0.9689076551875411,
+   "extras": [
+    0,
+    0
+   ],
+   "warnedRight": [
+    0,
+    1
+   ],
+   "falseAlarms": [],
+   "colours": [
+    0,
+    6
+   ],
+   "skirt": true
+  },
+  {
+   "id": "feet-apart",
+   "title": "Feet apart (diagnostic for the gap between the legs)",
+   "cutAuto": 0.9898865041015844,
+   "cutUsed": 0.9898865041015844,
+   "extras": [
+    0,
+    0
+   ],
+   "warnedRight": [
+    0,
+    0
+   ],
+   "falseAlarms": [],
+   "neck": true,
+   "legs": true,
+   "proportions": true,
+   "headShape": true,
+   "hair": true,
+   "colours": [
+    6,
+    6
+   ],
+   "skirt": true
+  },
+  {
+   "id": "tilted",
+   "title": "Picture tilted 10°",
+   "cutAuto": 0.9777161500815661,
+   "cutUsed": 0.9777161500815661,
+   "extras": [
+    0,
+    0
+   ],
+   "warnedRight": [
+    0,
+    0
+   ],
+   "falseAlarms": [],
+   "neck": true,
+   "legs": false,
+   "proportions": true,
+   "headShape": true,
+   "hair": true,
+   "colours": [
+    4,
+    6
+   ],
+   "skirt": true
+  },
+  {
+   "id": "arms-up",
+   "title": "Arms raised (waving pose)",
+   "cutAuto": 0.9643871177090939,
+   "cutUsed": 0.9643871177090939,
+   "extras": [
+    0,
+    0
+   ],
+   "warnedRight": [
+    0,
+    0
+   ],
+   "falseAlarms": [],
+   "neck": true,
+   "legs": false,
+   "proportions": true,
+   "headShape": true,
+   "hair": true,
+   "colours": [
+    4,
+    6
+   ],
+   "skirt": true
+  },
+  {
+   "id": "classic-doll",
+   "title": "Classic proportions (small head, long limbs)",
+   "cutAuto": 0.9691108112160743,
+   "cutUsed": 0.9691108112160743,
+   "extras": [
+    0,
+    0
+   ],
+   "warnedRight": [
+    0,
+    0
+   ],
+   "falseAlarms": [],
+   "neck": true,
+   "legs": false,
+   "proportions": true,
+   "headShape": true,
+   "hair": true,
+   "colours": [
+    6,
+    6
+   ],
+   "skirt": true
+  },
+  {
+   "id": "back-sword",
+   "title": "Sword worn on the back",
+   "cutAuto": 0.977354976051091,
+   "cutUsed": 0.977354976051091,
+   "extras": [
+    0,
+    1
+   ],
+   "warnedRight": [
+    0,
+    0
+   ],
+   "falseAlarms": [],
+   "neck": false,
+   "legs": false,
+   "proportions": true,
+   "headShape": true,
+   "hair": true,
+   "colours": [
+    5,
+    6
+   ],
+   "skirt": true
+  },
+  {
+   "id": "disc-four-legs",
+   "title": "Disc body on four thick legs",
+   "cutAuto": 0.9910494354071653,
+   "cutUsed": 0.9910494354071653,
+   "extras": [
+    0,
+    2
+   ],
+   "warnedRight": [
+    0,
+    1
+   ],
+   "falseAlarms": []
+  },
+  {
+   "id": "whip",
+   "title": "Whip in hand",
+   "cutAuto": 0.9547725124881868,
+   "cutUsed": 0.9547725124881868,
+   "extras": [
+    0,
+    1
+   ],
+   "warnedRight": [
+    0,
+    0
+   ],
+   "falseAlarms": [],
+   "neck": true,
+   "legs": false,
+   "proportions": true,
+   "headShape": true,
+   "hair": true,
+   "colours": [
+    6,
+    6
+   ],
+   "skirt": false
+  },
+  {
+   "id": "round-king",
+   "title": "Round body, fur-trimmed coat, big mallet",
+   "cutAuto": 0.992580971990718,
+   "cutUsed": 0.992580971990718,
+   "extras": [
+    0,
+    4
+   ],
+   "warnedRight": [
+    0,
+    1
+   ],
+   "falseAlarms": []
+  },
+  {
+   "id": "ape-beret-ponytail",
+   "title": "Ape with a beret and a huge ponytail",
+   "cutAuto": 0.9805901748128486,
+   "cutUsed": 0.9805901748128486,
+   "extras": [
+    0,
+    3
+   ],
+   "warnedRight": [
+    0,
+    0
+   ],
+   "falseAlarms": [],
+   "colours": [
+    3,
+    6
+   ],
+   "skirt": true
+  },
+  {
+   "id": "nose-tube",
+   "title": "Tube from the nose to the ear",
+   "cutAuto": 0.9690381587825174,
+   "cutUsed": 0.9690381587825174,
+   "extras": [
+    0,
+    1
+   ],
+   "warnedRight": [
+    0,
+    0
+   ],
+   "falseAlarms": [],
+   "neck": true,
+   "legs": false,
+   "proportions": true,
+   "headShape": true,
+   "hair": true,
+   "colours": [
+    6,
+    6
+   ],
+   "skirt": true
+  },
+  {
+   "id": "dragon",
+   "title": "Dragon, side view",
+   "cutAuto": 0.9868499820409466,
+   "cutUsed": 0.9868499820409466,
+   "extras": [
+    0,
+    4
+   ],
+   "warnedRight": [
+    0,
+    1
+   ],
+   "falseAlarms": []
+  },
+  {
+   "id": "horned-headband",
+   "title": "Tiny horns on a headband",
+   "cutAuto": 0.9714265540047544,
+   "cutUsed": 0.9714265540047544,
+   "extras": [
+    0,
+    3
+   ],
+   "warnedRight": [
+    0,
+    0
+   ],
+   "falseAlarms": [],
+   "neck": true,
+   "legs": false,
+   "proportions": true,
+   "headShape": true,
+   "hair": true,
+   "colours": [
+    5,
+    6
+   ],
+   "skirt": true
+  },
+  {
+   "id": "centaur",
+   "title": "Centaur, bald with long hair and a goatee",
+   "cutAuto": 0.9816897173782321,
+   "cutUsed": 0.9816897173782321,
+   "extras": [
+    0,
+    3
+   ],
+   "warnedRight": [
+    0,
+    1
+   ],
+   "falseAlarms": []
+  }
+ ]
+}

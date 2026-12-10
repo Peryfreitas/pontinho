@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import { PALETTE, type CharacterSpec, type Lang, type PaletteColor } from '@pontinho/engine';
 import { autoMask, decodeMask, encodeMask, frameMask, measure, paintRegion, toLab, type CutMethod, type Img, type Mask, type Rect } from '../picture/analyze';
 import { loadPicture } from '../picture/load';
-import { analyse, specFromAnalysis, type SavedPicture } from '../picture/toSpec';
+import { analyse, specFromAnalysis, type PictureWarning, type SavedPicture } from '../picture/toSpec';
 import { CharacterForm, PipetteContext, type T } from './CharacterForm';
 
 export interface EditorResult {
@@ -86,6 +86,7 @@ export function PictureEditor({ lang, t, itemLabel, heightCm, file, initial, onC
   const outline = useMemo(() => (pic && mask ? measure(mask, pic.img.width, pic.img.height, guides) : null), [pic, mask, guides]);
   const analysis = useMemo(() => (pic && mask ? analyse(pic.img, pic.lab, mask, guides) : null), [pic, mask, guides]);
   const measures = analysis?.measures ?? outline;
+  const warned = (code: PictureWarning['code']) => !!analysis?.warnings.some((x) => x.code === code);
   const name = draft?.character.name ?? { pt: t('defaultName'), en: t('defaultName') };
 
   useEffect(() => {
@@ -152,7 +153,7 @@ export function PictureEditor({ lang, t, itemLabel, heightCm, file, initial, onC
       ctx.setLineDash([]);
       ctx.strokeStyle = '#e0662c';
       ctx.beginPath();
-      const y = measures.top + measures.headH / 2;
+      const y = measures.headTop + measures.headH / 2;
       ctx.moveTo(measures.cx - measures.headW / 2, y);
       ctx.lineTo(measures.cx + measures.headW / 2, y);
       ctx.stroke();
@@ -261,6 +262,9 @@ export function PictureEditor({ lang, t, itemLabel, heightCm, file, initial, onC
               <p className={method === 'none' && !frame ? 'callout warn' : 'hint'}>
                 {t(tool === 'frame' ? (method === 'none' && !frame ? 'cutNone' : 'frameHint') : method === 'alpha' ? 'cutAlpha' : 'cutHint')}
               </p>
+              {warned('two_characters') && <p className="callout warn">{t('warnTwo')}</p>}
+              {warned('touches_edge') && <p className="callout warn">{t('warnEdge')}</p>}
+              {warned('small') && <p className="callout warn">{t('warnSmall')}</p>}
               <div className="seg small" role="group">
                 {(
                   [
@@ -294,6 +298,7 @@ export function PictureEditor({ lang, t, itemLabel, heightCm, file, initial, onC
           {step === 1 && pic && m && draft && (
             <div className="tools">
               <p className="hint">{t('measureHint')}</p>
+              {warned('not_standing_doll') && <p className="callout warn">{t('warnNotDoll')}</p>}
               {!m.neckFound && guides.neck === undefined && <p className="callout warn">{t('neckGuess')}</p>}
               <label className="frow num">
                 <span className="cpick-label">{t('headEnd')}</span>
@@ -316,7 +321,7 @@ export function PictureEditor({ lang, t, itemLabel, heightCm, file, initial, onC
                 }} />
                 {t('legsHidden')}
               </label>
-              <p className="hint">{t('ratioNote', { r: m.ratio.toFixed(2).replace('.', lang === 'pt' ? ',' : '.'), share: Math.round((100 * m.headH) / (m.bottom - m.top + 1)) })}</p>
+              <p className="hint">{t('ratioNote', { r: m.ratio.toFixed(2).replace('.', lang === 'pt' ? ',' : '.'), share: Math.round((100 * m.headH) / (m.bottom - m.headTop + 1)) })}</p>
               <div className="frow">
                 <span className="cpick-label">{t('proportions')}</span>
                 <div className="seg small" role="group">

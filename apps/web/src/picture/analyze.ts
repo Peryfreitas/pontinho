@@ -3,7 +3,8 @@
  * picture never leaves the device. Coordinates are those of the analysis image (the picture scaled down, see MAX_SIDE).
  *
  * 1. Cut-out: the background is what can be reached from the picture's edges without crossing a colour edge
- *    (a flood fill from the border in CIELAB), or the picture's own transparency when it has some.
+ *    (a flood fill from the border in CIELAB), or the picture's own transparency when it has some. Background seen
+ *    through a closed gap (between touching feet) is then dropped too.
  * 2. Measures: the character's width, row by row, gives the head (from the top down to where the width drops: the
  *    neck), the legs (rows where the centre is empty between two legs) and the width ratio body ÷ head, which picks
  *    chibi or classic with the calibration study's rule (chibi when body ÷ head ≤ 0.70).
@@ -176,6 +177,49 @@ function keepMainParts(mask: Mask, w: number, h: number): Mask {
   return out;
 }
 
+/**
+ * Background seen through a gap the outline closes (between touching feet, between a hanging arm and the body) cannot
+ * be reached from the picture's edge, so the cut-out keeps it, and the legs then look joined. A patch of the
+ * background's colour inside the character is dropped when it is in the character's lower half (never an eye's white),
+ * small (never a white shirt) and narrow (a gap, never a white sock or glove). `bgDist` gives a pixel's colour
+ * distance to the background; `t` is the distance under which it counts as background.
+ */
+export function dropTrappedBackground(mask: Mask, w: number, h: number, bgDist: (p: number) => number, t: number): Mask {
+  let top = h, bottom = -1, left = w, right = -1, area = 0;
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++)
+      if (mask[y * w + x]) {
+        area++;
+        if (y < top) top = y;
+        if (y > bottom) bottom = y;
+        if (x < left) left = x;
+        if (x > right) right = x;
+      }
+  if (!area) return mask;
+  const H = bottom - top + 1, W = right - left + 1;
+  const out = mask.slice();
+  const seen = new Uint8Array(w * h);
+  for (let s = 0; s < w * h; s++) {
+    if (!mask[s] || seen[s] || bgDist(s) >= t) continue;
+    const comp = [s];
+    seen[s] = 1;
+    const rowMin = new Map<number, number>(), rowMax = new Map<number, number>();
+    let sumY = 0;
+    for (let k = 0; k < comp.length; k++) {
+      const p = comp[k], x = p % w, y = (p / w) | 0;
+      sumY += y;
+      rowMin.set(y, Math.min(rowMin.get(y) ?? x, x));
+      rowMax.set(y, Math.max(rowMax.get(y) ?? x, x));
+      for (const q of [x > 0 ? p - 1 : -1, x < w - 1 ? p + 1 : -1, y > 0 ? p - w : -1, y < h - 1 ? p + w : -1])
+        if (q >= 0 && mask[q] && !seen[q] && bgDist(q) < t) (seen[q] = 1), comp.push(q);
+    }
+    const widths = [...rowMin.keys()].map((y) => rowMax.get(y)! - rowMin.get(y)! + 1).sort((a, b) => a - b);
+    const lower = sumY / comp.length >= top + 0.45 * H;
+    if (comp.length >= 6 && lower && comp.length <= 0.04 * area && widths[widths.length >> 1] <= 0.1 * W) for (const p of comp) out[p] = 0;
+  }
+  return out;
+}
+
 /** Share of pixels that are character. */
 export function coverage(mask: Mask): number {
   let n = 0;
@@ -240,7 +284,7 @@ export function autoMask(img: Img, lab: Float32Array, sensitivity = 1): { mask: 
   const kept = keepMainParts(m, w, h);
   const cov = coverage(kept);
   if (cov < 0.02 || cov > 0.97) return { mask: new Uint8Array(n).fill(1), method: 'none' };
-  return { mask: kept, method: 'border' };
+  return { mask: dropTrappedBackground(kept, w, h, dRef, tRef), method: 'border' };
 }
 
 export interface Rect {
@@ -421,6 +465,8 @@ export interface Measures {
   cx: number;
   /** First row below the head. */
   neck: number;
+  /** First row of the head itself: things narrower than a third of the head above it (horns, ears, a staff's top) left out. */
+  headTop: number;
   /** First row of the legs (where the centre is empty between them), when they are apart. */
   legs: number | null;
   neckFound: boolean;
@@ -486,10 +532,18 @@ export function measure(mask: Mask, w: number, h: number, guides: { neck?: numbe
   const core = raw.map((_, i) => median(raw.slice(Math.max(0, i - 2), i + 3)));
   const at = (y: number) => core[Math.min(core.length - 1, Math.max(0, y - top))];
 
+  // The head's width is the width it keeps over several rows: a thin wide thing (a hat's brim, a crown's band) is not
+  // the head. Sustained width = a low percentile (the quarter mark) of the widths within ±4 % of the height.
+  const k = Math.max(1, Math.round(0.04 * H));
+  const sus = core.map((_, i) => {
+    const win = core.slice(Math.max(0, i - k), Math.min(core.length, i + k + 1)).sort((a, b) => a - b);
+    return win[Math.floor(0.25 * (win.length - 1))];
+  });
+  const susAt = (y: number) => sus[Math.min(sus.length - 1, Math.max(0, y - top))];
   // Head: widest in the upper half, ending where the width first drops below 80 % of it.
   let headRow = top;
-  for (let y = top; y <= top + Math.round(0.5 * H); y++) if (at(y) > at(headRow)) headRow = y;
-  let headW = at(headRow);
+  for (let y = top; y <= top + Math.round(0.5 * H); y++) if (susAt(y) > susAt(headRow)) headRow = y;
+  let headW = susAt(headRow);
   let neck = -1;
   for (let y = headRow + 1; y <= top + Math.round(0.7 * H); y++)
     if (at(y) < 0.8 * headW) {
@@ -504,21 +558,37 @@ export function measure(mask: Mask, w: number, h: number, guides: { neck?: numbe
   else if (!neckFound) neck = top + Math.round(0.36 * H);
   neck = Math.min(bottom - 2, Math.max(top + 2, neck));
   headW = 0;
-  for (let y = top; y < neck; y++) headW = Math.max(headW, at(y));
-  const headH = neck - top;
+  for (let y = top; y < neck; y++) headW = Math.max(headW, susAt(y));
+  // The head's own top: the first row a quarter as wide as the head (ears, horns and a staff's top beside the head are
+  // not on the centre line). Under a hat's brim (a row much wider than the head in the head's upper part), the brim.
+  let headTop = top;
+  while (headTop < neck - 2 && at(headTop) < 0.25 * headW) headTop++;
+  for (let y = headTop; y < headTop + 0.4 * (neck - headTop); y++)
+    if (at(y) > 1.15 * headW) {
+      headTop = y;
+      break;
+    }
+  const headH = neck - headTop;
+  const fullH = bottom - headTop + 1;
 
   // Legs: rows near the bottom where the centre is empty with character on both sides.
   let legs: number | null = null;
   const probe = Math.max(4, Math.round(0.6 * headW));
-  const split = (y: number) => {
+  const slack = Math.max(1, Math.round(0.12 * headW));
+  const splitAt = (y: number, x: number) => {
     const row = y * w;
-    if (mask[row + cx0]) return false;
+    if (x < 0 || x >= w || mask[row + x]) return false;
     let l = false, r = false;
     for (let d = 1; d <= probe; d++) {
-      if (cx0 - d >= 0 && mask[row + cx0 - d]) l = true;
-      if (cx0 + d < w && mask[row + cx0 + d]) r = true;
+      if (x - d >= 0 && mask[row + x - d]) l = true;
+      if (x + d < w && mask[row + x + d]) r = true;
     }
     return l && r;
+  };
+  // The gap between the legs, on the centre line or near it (a held whip or bag shifts the centre).
+  const split = (y: number) => {
+    for (let d = 0; d <= slack; d++) if (splitAt(y, cx0 - d) || splitAt(y, cx0 + d)) return true;
+    return false;
   };
   let y = bottom - Math.round(0.03 * H);
   const lowest = bottom - Math.round(0.3 * (bottom - neck));
@@ -544,10 +614,10 @@ export function measure(mask: Mask, w: number, h: number, guides: { neck?: numbe
   const ratio = headW ? bodyW / headW : 1;
   const aspect = headH ? headW / headH : 1;
   return {
-    top, bottom, left, right, cx: cx0, neck, legs, neckFound, headW, headH, bodyW,
+    top, bottom, left, right, cx: cx0, neck, headTop, legs, neckFound, headW, headH, bodyW,
     headShape: aspect >= 1.1 ? 'wide_oval' : 'round',
     ratio,
-    proportions: suggestProportions(headH / H, ratio),
+    proportions: suggestProportions(headH / fullH, ratio),
   };
 }
 
@@ -562,23 +632,43 @@ export function suggestProportions(headShare: number, ratio: number): 'chibi' | 
 }
 
 /**
- * Where the face ends: going down the middle from the face, the first rows where the skin colour stops (the chin, or
- * the top of the shirt). Long hair hides the neck in the outline; the face's colour does not.
+ * Where the face ends: going down the middle of the head, the first row after which the face's colours (skin, and hair
+ * when given) stop for good, at least 12 % of the character's height (the top or the shirt). Glasses, eyes or a mouth
+ * interrupt the face only briefly, so they are passed. Long hair, wings or raised arms hide the neck in the outline;
+ * the face's colour does not. Returns null when the face's colour never stops (an animal whose fur goes on, a bare
+ * torso).
  */
-export function faceEnd(index: Uint8Array, w: number, m: Measures, skin: number): number | null {
+export function faceEnd(index: Uint8Array, w: number, m: Measures, skin: number, hair?: number): number | null {
   const half = Math.max(2, Math.round(0.15 * m.headW));
-  let run = 0;
-  for (let y = m.top + Math.round(0.5 * m.headH); y <= m.bottom; y++) {
+  const H = m.bottom - m.headTop + 1;
+  const share = (y: number) => {
     let c = 0, n = 0;
     for (let x = m.cx - half; x <= m.cx + half; x++) {
       const v = index[y * w + x];
       if (v === 255) continue;
       n++;
-      if (v === skin) c++;
+      if (v === skin || v === hair) c++;
     }
-    if (n && c / n < 0.3) {
-      if (++run === 3) return y - 2;
-    } else run = 0;
+    return n ? c / n : 0;
+  };
+  // The face starts where the middle is mostly skin.
+  let y = m.headTop;
+  const last = m.top + Math.round(0.7 * (m.bottom - m.top));
+  while (y < last) {
+    let c = 0, n = 0;
+    for (let x = m.cx - half; x <= m.cx + half; x++) {
+      const v = index[y * w + x];
+      if (v !== 255) (n++, v === skin && c++);
+    }
+    if (n && c / n >= 0.5) break;
+    y++;
+  }
+  const L = Math.round(0.12 * H);
+  for (; y < last; y++) {
+    if (share(y) >= 0.3) continue;
+    let back = false;
+    for (let z = y + 1; z <= Math.min(m.bottom, y + L) && !back; z++) back = share(z) >= 0.5 && share(Math.min(m.bottom, z + 1)) >= 0.5;
+    if (!back) return y >= m.headTop + 0.12 * H ? y : null;
   }
   return null;
 }
@@ -586,8 +676,10 @@ export function faceEnd(index: Uint8Array, w: number, m: Measures, skin: number)
 /**
  * Width of one colour (and colours close to it) through the centre, median over a stretch of the torso (from and to are
  * shares of it, from the neck): the top's colour gives the body's width without the arms; the bottom's, a skirt's.
+ * `count`: the number of the colour's pixels in the run instead of its span (a held thing's outline next to the
+ * shorts does not widen them).
  */
-export function bodyWidthByColour(index: Uint8Array, w: number, m: Measures, swatches: Swatch[], top: number, from = 0.15, to = 0.6): number {
+export function bodyWidthByColour(index: Uint8Array, w: number, m: Measures, swatches: Swatch[], top: number, from = 0.15, to = 0.6, count = false): number {
   const ok = new Set<number>();
   swatches.forEach((s, i) => {
     const t = swatches[top].lab;
@@ -606,6 +698,7 @@ export function bodyWidthByColour(index: Uint8Array, w: number, m: Measures, swa
     if (x0 < 0) continue;
     // Allow small gaps (texture, a printed number) of another colour inside the run.
     const maxGap = Math.max(3, Math.round(0.12 * m.headW));
+    let n = 1;
     const run = (dir: -1 | 1) => {
       let x = x0, gap = 0, last = x0;
       while (x + dir >= 0 && x + dir < w && gap <= maxGap) {
@@ -613,11 +706,13 @@ export function bodyWidthByColour(index: Uint8Array, w: number, m: Measures, swa
         if (ok.has(index[row + x])) {
           last = x;
           gap = 0;
+          n++;
         } else gap++;
       }
       return last;
     };
-    widths.push(run(1) - run(-1) + 1);
+    const span = run(1) - run(-1) + 1;
+    widths.push(count ? n : span);
   }
   return median(widths);
 }
@@ -687,41 +782,97 @@ export function colours(lab: Float32Array, mask: Mask, w: number, h: number, k =
 
 export type Role = 'hair' | 'skin' | 'top' | 'bottom' | 'legs' | 'shoes';
 
-/** Most common colour index inside a box (character pixels only), optionally skipping some colours. */
-function dominant(index: Uint8Array, w: number, h: number, x0: number, x1: number, y0: number, y1: number, skip: number[] = []): { i: number; share: number } | undefined {
-  const tally = new Map<number, number>();
-  let total = 0;
-  for (let y = Math.max(0, Math.round(y0)); y <= Math.min(h - 1, Math.round(y1)); y++)
-    for (let x = Math.max(0, Math.round(x0)); x <= Math.min(w - 1, Math.round(x1)); x++) {
-      const v = index[y * w + x];
-      if (v === 255) continue;
-      total++;
-      if (!skip.includes(v)) tally.set(v, (tally.get(v) ?? 0) + 1);
+/**
+ * Pixels inside a patch of their own colour (the same colour two pixels away up, down, left and right). Outlines and
+ * thin lines are left out, so they cannot pass for the hair's or the clothes' colour.
+ */
+export function solidPixels(index: Uint8Array, w: number, h: number): Uint8Array {
+  const out = new Uint8Array(w * h);
+  for (let y = 2; y < h - 2; y++)
+    for (let x = 2; x < w - 2; x++) {
+      const p = y * w + x, v = index[p];
+      if (v !== 255 && index[p - 2] === v && index[p + 2] === v && index[p - 2 * w] === v && index[p + 2 * w] === v) out[p] = 1;
     }
+  return out;
+}
+
+/**
+ * Most common colour index inside a box (character pixels only), optionally skipping some colours. Counts solid pixels
+ * when the box has enough of them (see solidPixels); share is of the pixels counted.
+ */
+function dominant(index: Uint8Array, w: number, h: number, x0: number, x1: number, y0: number, y1: number, skip: number[] = [], solid?: Uint8Array): { i: number; share: number } | undefined {
+  const tally = (onlySolid: boolean) => {
+    const t = new Map<number, number>();
+    let total = 0;
+    for (let y = Math.max(0, Math.round(y0)); y <= Math.min(h - 1, Math.round(y1)); y++)
+      for (let x = Math.max(0, Math.round(x0)); x <= Math.min(w - 1, Math.round(x1)); x++) {
+        const p = y * w + x, v = index[p];
+        if (v === 255 || (onlySolid && !solid![p])) continue;
+        total++;
+        if (!skip.includes(v)) t.set(v, (t.get(v) ?? 0) + 1);
+      }
+    return { t, total };
+  };
+  let { t, total } = solid ? tally(true) : tally(false);
+  if (solid && total < 0.25 * tally(false).total) ({ t, total } = tally(false));
   let best: { i: number; share: number } | undefined;
-  for (const [i, c] of tally) if (!best || c > best.share * total) best = { i, share: c / total };
+  for (const [i, c] of t) if (!best || c > best.share * total) best = { i, share: c / total };
   return best;
 }
 
-/** First guess of which colour is which part. A missing role means "not seen" (e.g. no hair). */
-export function guessRoles(index: Uint8Array, w: number, h: number, m: Measures): Partial<Record<Role, number>> {
+/**
+ * First guess of which colour is which part. A missing role means "not seen" (e.g. no hair). With the swatches, shades
+ * of the top's colour (shading on a 3D render) count as the top when looking for the waist.
+ */
+export function guessRoles(index: Uint8Array, w: number, h: number, m: Measures, swatches?: Swatch[]): Partial<Record<Role, number>> {
   const out: Partial<Record<Role, number>> = {};
-  const { cx, top, neck, bottom, headW, headH, bodyW } = m;
+  const { cx, top, neck, bottom, headW, headH, bodyW, headTop } = m;
   const T = Math.max(2, (m.legs ?? neck + 0.55 * (bottom - neck)) - neck);
-  // Skin: the middle of the face. Hair: the head's main colour other than the skin (a hat or a hair tie is smaller).
-  const skin = dominant(index, w, h, cx - 0.18 * headW, cx + 0.18 * headW, top + 0.5 * headH, top + 0.85 * headH);
+  const solid = solidPixels(index, w, h);
+  // The head's height for placing the face: a head is about as tall as it is wide, so when the outline's head runs on
+  // (long hair down the sides, a blurred photo), its width keeps the face's box on the face.
+  const hh = Math.min(headH, 0.9 * headW);
+  // Skin: the middle of the face.
+  const skin = dominant(index, w, h, cx - 0.18 * headW, cx + 0.18 * headW, headTop + 0.5 * hh, headTop + 0.85 * hh, [], solid);
   if (skin) out.skin = skin.i;
-  const hair = dominant(index, w, h, cx - headW / 2, cx + headW / 2, top, top + headH, skin ? [skin.i] : []);
+  // Hair: the main colour other than the skin on the crown (wings or a staff beside the head are not on it); else the
+  // whole head's.
+  const notSkin = skin ? [skin.i] : [];
+  const crown = dominant(index, w, h, cx - 0.3 * headW, cx + 0.3 * headW, headTop, headTop + 0.35 * hh, notSkin, solid);
+  const hair = crown && crown.share >= 0.2 ? crown : dominant(index, w, h, cx - headW / 2, cx + headW / 2, headTop, headTop + hh, notSkin, solid);
   if (hair && hair.share >= 0.15) out.hair = hair.i;
-  const top_ = dominant(index, w, h, cx - 0.25 * bodyW, cx + 0.25 * bodyW, neck + 0.08 * T, neck + 0.4 * T);
+  const top_ = dominant(index, w, h, cx - 0.25 * bodyW, cx + 0.25 * bodyW, neck + 0.08 * T, neck + 0.4 * T, [], solid);
   if (top_) out.top = top_.i;
-  const bottom_ = dominant(index, w, h, cx - 0.25 * bodyW, cx + 0.25 * bodyW, neck + 0.65 * T, neck + 0.95 * T);
+  // Bottom: just below the waist, where the top's colour stops going down the middle (a skirt, shorts, trousers). When
+  // it never stops (a dress, a long top), just above where the legs start.
+  let waist = -1;
+  if (top_) {
+    const t = swatches?.[top_.i]?.lab;
+    const shade = new Set([top_.i]);
+    if (t) swatches!.forEach((s, i) => Math.hypot(s.lab[0] - t[0], s.lab[1] - t[1], s.lab[2] - t[2]) < 18 && shade.add(i));
+    const half = Math.max(2, Math.round(0.15 * bodyW));
+    let run = 0;
+    for (let y = Math.round(neck + 0.4 * T); y < Math.min(bottom, neck + 1.1 * T) && waist < 0; y++) {
+      let c = 0, n = 0;
+      for (let x = Math.round(cx - half); x <= Math.round(cx + half); x++) {
+        const v = index[y * w + x];
+        if (v !== 255) (n++, shade.has(v) && c++);
+      }
+      if (n && c / n < 0.4) {
+        if (++run >= 3) waist = y - 2;
+      } else run = 0;
+    }
+  }
+  const [b0, b1] = waist > 0 ? [waist, Math.min(waist + 0.3 * T, m.legs ?? Infinity)] : [neck + 0.75 * T, neck + 0.97 * T];
+  const bottom_ = dominant(index, w, h, cx - 0.25 * bodyW, cx + 0.25 * bodyW, b0, Math.max(b0 + 2, b1), [], solid);
   if (bottom_) out.bottom = bottom_.i;
   const legTop = m.legs ?? neck + T;
-  const legs = dominant(index, w, h, cx - 0.4 * bodyW, cx + 0.4 * bodyW, legTop, legTop + 0.6 * (bottom - legTop));
-  if (legs) out.legs = legs.i;
   const shoeH = Math.max(2, 0.06 * (bottom - top));
-  const shoes = dominant(index, w, h, cx - 0.6 * bodyW, cx + 0.6 * bodyW, bottom - shoeH, bottom);
+  // Legs: below the legs line, stopping above the shoes (short legs under a skirt would otherwise read as shoes).
+  const legEnd = Math.max(legTop + 2, Math.min(legTop + 0.6 * (bottom - legTop), bottom - 1.5 * shoeH));
+  const legs = dominant(index, w, h, cx - 0.4 * bodyW, cx + 0.4 * bodyW, legTop, legEnd, [], solid);
+  if (legs) out.legs = legs.i;
+  const shoes = dominant(index, w, h, cx - 0.6 * bodyW, cx + 0.6 * bodyW, bottom - 1.2 * shoeH, bottom - 0.25 * shoeH, [], solid);
   if (shoes) out.shoes = shoes.i;
   return out;
 }
@@ -740,13 +891,21 @@ export function hairBelowNeck(index: Uint8Array, w: number, m: Measures, hair: n
   const seen = new Uint8Array(index.length);
   const stack: number[] = [];
   for (let y = m.top; y < m.neck; y++) for (let x = m.left; x <= m.right; x++) if (ok(x, y)) (seen[y * w + x] = 1), stack.push(y * w + x);
-  let low = m.neck;
+  const perRow = new Map<number, number>();
   while (stack.length) {
     const p = stack.pop()!;
     const x = p % w, y = (p / w) | 0;
-    if (y > low) low = y;
+    perRow.set(y, (perRow.get(y) ?? 0) + 1);
     for (const [qx, qy] of [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]])
       if (ok(qx, qy) && !seen[qy * w + qx]) (seen[qy * w + qx] = 1), stack.push(qy * w + qx);
+  }
+  // Hair ends where it gets thinner than a fourteenth of the head for three rows: a staff or a strap of the same colour
+  // beside the body is not hair.
+  const minW = Math.max(2, 0.07 * m.headW);
+  let low = m.neck, thin = 0;
+  for (let y = m.neck; y <= end; y++) {
+    if ((perRow.get(y) ?? 0) >= minW) (low = y), (thin = 0);
+    else if (++thin >= 3) break;
   }
   return (low - m.neck) / H;
 }
@@ -760,4 +919,57 @@ export function flare(mask: Mask, w: number, m: Measures): number {
   const upper = median(core.slice(Math.round(0.1 * T), Math.round(0.45 * T)));
   const lower = median(core.slice(Math.round(0.7 * T)));
   return upper ? lower / upper : 1;
+}
+
+/**
+ * Clues that the picture is not of one standing doll: how many separate things touch the ground (a doll stands on two
+ * feet, or one when they touch; four legs or tentacles give more), how wide it is for its height, and how many big
+ * separate parts there are (two characters side by side).
+ */
+export function shapeClues(mask: Mask, w: number, h: number, m: Measures): { feet: number; ground: number; aspect: number; parts: number; edge: boolean; small: boolean } {
+  const H = m.bottom - m.top + 1, W = m.right - m.left + 1;
+  // Ground contacts: runs of character pixels along a row just above the lowest point, the most over a few rows; and
+  // how wide the base is (a mug, a pot or a basket stands on a wide flat base; a doll on its feet).
+  let feet = 0, ground = 0;
+  for (const share of [0.02, 0.04, 0.06]) {
+    const y = m.bottom - Math.round(share * H);
+    let runs = 0, inRun = false, gap = 0, n = 0;
+    for (let x = m.left; x <= m.right; x++) {
+      if (mask[y * w + x]) {
+        if (!inRun && (runs === 0 || gap >= 2)) runs++;
+        inRun = true;
+        gap = 0;
+        n++;
+      } else {
+        inRun = false;
+        gap++;
+      }
+    }
+    feet = Math.max(feet, runs);
+    ground = Math.max(ground, n / W);
+  }
+  // Big separate parts: connected parts of at least a third of the biggest, side by side.
+  const label = new Int32Array(w * h).fill(-1);
+  const sizes: number[] = [];
+  for (let s = 0; s < w * h; s++) {
+    if (!mask[s] || label[s] >= 0) continue;
+    const id = sizes.length, stack = [s];
+    label[s] = id;
+    let n = 0;
+    while (stack.length) {
+      const p = stack.pop()!, x = p % w, y = (p / w) | 0;
+      n++;
+      for (const q of [x > 0 ? p - 1 : -1, x < w - 1 ? p + 1 : -1, y > 0 ? p - w : -1, y < h - 1 ? p + w : -1]) if (q >= 0 && mask[q] && label[q] < 0) (label[q] = id), stack.push(q);
+    }
+    sizes.push(n);
+  }
+  const biggest = Math.max(0, ...sizes);
+  const parts = sizes.filter((n) => n >= biggest / 3).length;
+  // Cut off by the picture's edge: a wide stretch of character along an edge (a tightly cropped picture only grazes
+  // its edges). Not judged when the cut-out is the whole picture.
+  let topN = 0, bottomN = 0, leftN = 0, rightN = 0;
+  for (let x = 0; x < w; x++) (topN += mask[x]), (bottomN += mask[(h - 1) * w + x]);
+  for (let y = 0; y < h; y++) (leftN += mask[y * w]), (rightN += mask[y * w + w - 1]);
+  const edge = coverage(mask) < 0.85 && (bottomN >= 0.15 * W || topN >= 0.25 * W || leftN >= 0.15 * H || rightN >= 0.15 * H);
+  return { feet, ground, aspect: W / H, parts, edge, small: H < 0.35 * h && W < 0.35 * w };
 }

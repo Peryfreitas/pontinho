@@ -2,3 +2,7 @@ node_modules/
 dist/
 *.log
 .DS_Store
+
+# Picture scorecard: run output and the local photo folder setting (real photos never go in the repo)
+apps/web/bench/out/
+apps/web/bench/local.json

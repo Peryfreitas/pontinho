@@ -11,8 +11,12 @@ const C = {
 } as const;
 type RGB = readonly [number, number, number];
 
-/** A front-view chibi on a plain background: wide oval head with a hair cap, red top, navy shorts, bare legs, black shoes. */
-function chibi(opts: { skirt?: boolean; longHair?: boolean; transparent?: boolean; busy?: boolean } = {}): Img {
+/**
+ * A front-view chibi on a plain background: wide oval head with a hair cap, red top, navy shorts, bare legs, black shoes.
+ * Options add the traps found by the picture scorecard: touching feet (background trapped between the legs), white eyes
+ * (background-coloured but part of the face), a brim hat, glasses.
+ */
+function chibi(opts: { skirt?: boolean; longHair?: boolean; transparent?: boolean; busy?: boolean; feetTogether?: boolean; eyeWhites?: boolean; brim?: boolean; glasses?: boolean } = {}): Img {
   const w = 200, h = 300;
   const data = new Uint8ClampedArray(w * h * 4);
   const put = (x: number, y: number, c: RGB, a = 255) => {
@@ -33,7 +37,37 @@ function chibi(opts: { skirt?: boolean; longHair?: boolean; transparent?: boolea
         if (Math.abs(x - 100) < half) put(x, y, C.bottom);
       }
       if (y >= 230 && y < 280 && ((x >= 75 && x < 97) || (x >= 103 && x < 125))) put(x, y, C.skin);
-      if (y >= 280 && y < 296 && ((x >= 72 && x < 98) || (x >= 102 && x < 128))) put(x, y, C.shoe);
+      if (y >= 280 && y < 296 && ((x >= 72 && x < 98) || (x >= 102 && x < 128) || (opts.feetTogether && x >= 72 && x < 128))) put(x, y, C.shoe);
+      if (opts.eyeWhites && (((x - 80) / 8) ** 2 + ((y - 75) / 6) ** 2 <= 1 || ((x - 120) / 8) ** 2 + ((y - 75) / 6) ** 2 <= 1)) put(x, y, Math.abs(x - 80) <= 2 || Math.abs(x - 120) <= 2 ? C.line : C.bg);
+      if (opts.brim && ((y >= 38 && y < 45 && x >= 25 && x < 175) || (y >= 10 && y < 38 && x >= 62 && x < 138))) put(x, y, [200, 180, 110]);
+      if (opts.glasses && y >= 66 && y < 72 && x >= 50 && x < 150) put(x, y, C.line);
+    }
+  return { width: w, height: h, data };
+}
+
+/** A bigger picture with copies of another placed in it (two characters; a character small in the picture). */
+function place(src: Img, w: number, h: number, at: [number, number][]): Img {
+  const data = new Uint8ClampedArray(w * h * 4);
+  for (let i = 0; i < w * h; i++) data.set([C.bg[0], C.bg[1], C.bg[2], 255], i * 4);
+  for (const [ox, oy] of at)
+    for (let y = 0; y < src.height; y++)
+      for (let x = 0; x < src.width; x++) {
+        const i = (y * src.width + x) * 4;
+        if (src.data[i] === C.bg[0] && src.data[i + 1] === C.bg[1] && src.data[i + 2] === C.bg[2]) continue;
+        data.set(src.data.subarray(i, i + 4), ((oy + y) * w + ox + x) * 4);
+      }
+  return { width: w, height: h, data };
+}
+
+/** An animal on four legs, side view. */
+function fourLegs(): Img {
+  const w = 300, h = 200, data = new Uint8ClampedArray(w * h * 4);
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const body = ((x - 150) / 90) ** 2 + ((y - 90) / 45) ** 2 <= 1;
+      const head = (x - 60) ** 2 + (y - 60) ** 2 <= 900;
+      const leg = y >= 110 && y < 180 && [80, 110, 180, 210].some((l) => x >= l && x < l + 16);
+      data.set(body || head || leg ? [150, 100, 60, 255] : [C.bg[0], C.bg[1], C.bg[2], 255], (y * w + x) * 4);
     }
   return { width: w, height: h, data };
 }
@@ -203,5 +237,56 @@ describe('from a picture to a character', () => {
     expect(ch.garments.map((g) => g.type)).toEqual(['skirt']);
     expect(ch.headShape).toBe('wide_oval');
     expect(a.palette.every((c) => c.name.pt && c.name.en)).toBe(true);
+  });
+});
+
+describe('reading traps found by the picture scorecard', () => {
+  const read = (img: Img) => {
+    const lab = toLab(img);
+    const { mask } = autoMask(img, lab);
+    return { mask, a: analyse(img, lab, mask, {})! };
+  };
+  it('drops the background trapped between touching feet, so the legs are found', () => {
+    const { mask, a } = read(chibi({ feetTogether: true }));
+    expect(mask[250 * 200 + 100]).toBe(0); // between the legs, closed in by the shoes
+    expect(mask[288 * 200 + 100]).toBe(1); // the shoes themselves
+    expect(a.measures.legs).toBeGreaterThanOrEqual(228);
+    expect(a.measures.legs).toBeLessThanOrEqual(232);
+    const near = (i: number | undefined, c: RGB) => {
+      const [L, A, B] = a.swatches[i!].lab, [L2, A2, B2] = rgbToLab(c[0], c[1], c[2]);
+      expect(Math.hypot(L - L2, A - A2, B - B2)).toBeLessThan(6);
+    };
+    near(a.roles.bottom, C.bottom);
+    near(a.roles.legs, C.skin);
+  });
+  it('keeps white eyes, though they are the background colour', () => {
+    const { mask } = read(chibi({ eyeWhites: true, feetTogether: true }));
+    expect(mask[75 * 200 + 76]).toBe(1);
+    expect(mask[75 * 200 + 124]).toBe(1);
+  });
+  it('does not take a hat brim for the head', () => {
+    const { a } = read(chibi({ brim: true }));
+    expect(a.measures.neck).toBeGreaterThanOrEqual(110);
+    expect(a.measures.neck).toBeLessThanOrEqual(124);
+    expect(a.measures.headShape).toBe('wide_oval');
+    expect(a.measures.proportions).toBe('chibi');
+  });
+  it('does not end the head at glasses', () => {
+    const { a } = read(chibi({ glasses: true }));
+    expect(a.measures.neck).toBeGreaterThanOrEqual(110);
+    expect(a.measures.neck).toBeLessThanOrEqual(124);
+  });
+  it('gives no skirt to shorts, and no warning to a plain doll', () => {
+    const { a } = read(chibi({ feetTogether: true }));
+    expect(specFromAnalysis(a, 25, { pt: 'T', en: 'T' }).garments).toEqual([]);
+    expect(a.warnings).toEqual([]);
+  });
+  it('warns when it is not a standing doll, two characters, cut off or small', () => {
+    const codes = (img: Img) => read(img).a.warnings.map((x) => x.code);
+    expect(codes(fourLegs())).toContain('not_standing_doll');
+    expect(codes(place(chibi(), 420, 300, [[0, 0], [210, 0]]))).toEqual(['two_characters']);
+    const c = chibi();
+    expect(codes({ width: 200, height: 265, data: c.data.slice(0, 200 * 265 * 4) })).toContain('touches_edge');
+    expect(codes(place(chibi(), 700, 1000, [[250, 350]]))).toContain('small');
   });
 });
