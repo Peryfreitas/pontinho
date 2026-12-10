@@ -94,3 +94,22 @@ export function paletteColourFor(hex: string, palette: PaletteColor[]): { id: st
   const fromPicture = palette.filter((p) => p.id.startsWith('img'));
   return { id: c.id, palette: [...fromPicture, c, ...palette.filter((p) => !p.id.startsWith('img'))] };
 }
+
+/**
+ * A colour she picked herself: the one she already has if it is the same colour, else a new one (ids custom1,
+ * custom2…), named like a yarn and numbered when that name is taken. Her colours sit after the picture's.
+ */
+export function customColour(hex: string, palette: PaletteColor[]): { id: string; palette: PaletteColor[] } {
+  const h = hex.toLowerCase();
+  const same = palette.find((c) => c.hex.toLowerCase() === h);
+  if (same) return { id: same.id, palette };
+  let n = 1;
+  while (palette.some((c) => c.id === `custom${n}`)) n++;
+  const base = nameColor(h);
+  let name = base;
+  for (let k = 2; palette.some((c) => c.name.pt === name.pt || c.name.en === name.en); k++) name = { pt: `${base.pt} ${k}`, en: `${base.en} ${k}` };
+  const c: PaletteColor = { id: `custom${n}`, hex: h, name };
+  const group = (p: PaletteColor) => (p.id.startsWith('img') ? 0 : p.id.startsWith('custom') ? 1 : 2);
+  const sorted = [...palette, c].map((p, i) => ({ p, i })).sort((a, b) => group(a.p) - group(b.p) || a.i - b.i);
+  return { id: c.id, palette: sorted.map((x) => x.p) };
+}

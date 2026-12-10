@@ -8,6 +8,8 @@ import {
   type OutfitSpec, type PaletteColor, type Stripe,
 } from '@pontinho/engine';
 import type { UIKey } from '../i18n';
+import { customColour } from '../picture/colorNames';
+import { ColorMixer } from './ColorMixer';
 
 export type T = (k: UIKey, p?: Record<string, string | number>) => string;
 
@@ -24,14 +26,18 @@ interface ColorPickProps {
   lang: Lang;
   t: T;
   allowNone?: boolean;
+  /** Adds a colour she picked herself to the palette and gives its id (without it, no custom colours). */
+  onAdd?: (hex: string) => string;
 }
 
-export function ColorPick({ label, value, onChange, palette, lang, t, allowNone }: ColorPickProps) {
+export function ColorPick({ label, value, onChange, palette, lang, t, allowNone, onAdd }: ColorPickProps) {
   const [open, setOpen] = useState(false);
+  const [mixing, setMixing] = useState(false);
   const pipette = useContext(PipetteContext);
   const current = palette.find((c) => c.id === value);
   const fromPicture = palette.filter((c) => c.id.startsWith('img'));
-  const others = palette.filter((c) => !c.id.startsWith('img'));
+  const mine = palette.filter((c) => c.id.startsWith('custom'));
+  const others = palette.filter((c) => !c.id.startsWith('img') && !c.id.startsWith('custom'));
   const swatches = (cs: PaletteColor[]) => (
     <div className="swatches">
       {cs.map((c) => (
@@ -55,7 +61,7 @@ export function ColorPick({ label, value, onChange, palette, lang, t, allowNone 
     <div className="cpick">
       <div className="cpick-row">
         <span className="cpick-label">{label}</span>
-        <button type="button" className="cpick-btn" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+        <button type="button" className="cpick-btn" aria-expanded={open} onClick={() => (setOpen((o) => !o), setMixing(false))}>
           <span className="swatch" style={{ background: current?.hex ?? 'transparent' }} aria-hidden="true" />
           {current ? current.name[lang] : t('none')}
         </button>
@@ -71,10 +77,34 @@ export function ColorPick({ label, value, onChange, palette, lang, t, allowNone 
             <>
               <small>{t('fromPicture')}</small>
               {swatches(fromPicture)}
-              <small>{t('otherColors')}</small>
             </>
           )}
+          {mine.length > 0 && (
+            <>
+              <small>{t('yourColors')}</small>
+              {swatches(mine)}
+            </>
+          )}
+          {(fromPicture.length > 0 || mine.length > 0) && <small>{t('otherColors')}</small>}
           {swatches(others)}
+          {onAdd && !mixing && (
+            <button type="button" className="add-color" onClick={() => setMixing(true)}>
+              <span className="rainbow" aria-hidden="true" /> {t('customColor')}
+            </button>
+          )}
+          {onAdd && mixing && (
+            <ColorMixer
+              start={current?.hex}
+              lang={lang}
+              t={t}
+              onCancel={() => setMixing(false)}
+              onUse={(hex) => {
+                onChange(onAdd(hex));
+                setMixing(false);
+                setOpen(false);
+              }}
+            />
+          )}
           {allowNone && (
             <button
               type="button"
@@ -162,6 +192,8 @@ interface FormProps {
   character: CharacterSpec;
   palette: PaletteColor[];
   onChange: (c: CharacterSpec) => void;
+  /** Her own colours go into the palette through this (without it, the pickers offer none). */
+  onPalette?: (p: PaletteColor[]) => void;
   lang: Lang;
   t: T;
   /** Name of an item type, in her language (from the engine's recipe titles). */
@@ -181,14 +213,22 @@ const OUTFIT_ROWS: Partial<Record<BodyPlan, Partial<Record<OutfitRow, UIKey | nu
   half_fish: { topColor: 'lbl_half_top', bottomColor: 'lbl_fish_bottom', legsColor: null, socks: null, shoes: 'lbl_fish_shoes', shoeStripe: null, boot: null },
 };
 
-export function CharacterForm({ character: ch, palette, onChange, lang, t, itemLabel, heightCm = 25, planHint }: FormProps) {
+export function CharacterForm({ character: ch, palette, onChange, onPalette, lang, t, itemLabel, heightCm = 25, planHint }: FormProps) {
+  /** A colour she picked herself: added to the palette (unless she has it already), and its id. */
+  const addColor = onPalette
+    ? (hex: string) => {
+        const r = customColour(hex, palette);
+        if (r.palette !== palette) onPalette(r.palette);
+        return r.id;
+      }
+    : undefined;
   const tracer = useContext(TracerContext);
   const up = (p: Partial<CharacterSpec>) => onChange({ ...ch, ...p });
   const outfit = (p: Partial<OutfitSpec>) => up({ outfit: { ...ch.outfit, ...p } });
   const face = (p: Partial<FaceSpec>) => up({ face: { ...ch.face, ...p } });
   const hair = (p: Partial<HairSpec>) => ch.hair && up({ hair: { ...ch.hair, ...p } });
   const C = (label: UIKey, value: string | undefined, set: (v: string | undefined) => void, allowNone = false) => (
-    <ColorPick label={t(label)} value={value} onChange={set} palette={palette} lang={lang} t={t} allowNone={allowNone} />
+    <ColorPick label={t(label)} value={value} onChange={set} palette={palette} onAdd={addColor} lang={lang} t={t} allowNone={allowNone} />
   );
   const req = (set: (v: string) => void) => (v: string | undefined) => v && set(v);
   /** The body rows this body plan uses, under its own names (null: the row does nothing for this body). */
@@ -285,7 +325,7 @@ export function CharacterForm({ character: ch, palette, onChange, lang, t, itemL
               <strong>{t('stripeN', { n: i + 1 })}</strong>
               {list.length > 1 && <button type="button" className="link" onClick={() => one(i, null)}>{t('remove')}</button>}
             </div>
-            <ColorPick label={t('color')} value={s.color} onChange={(v) => v && one(i, { ...s, color: v })} palette={palette} lang={lang} t={t} />
+            <ColorPick label={t('color')} value={s.color} onChange={(v) => v && one(i, { ...s, color: v })} palette={palette} onAdd={addColor} lang={lang} t={t} />
             {list.length > 1 && (
               <label className="frow num">
                 <span className="cpick-label">
@@ -369,13 +409,13 @@ export function CharacterForm({ character: ch, palette, onChange, lang, t, itemL
           )}
           <p className="hint"><b>{t('objStripes')}:</b> {t(hintKey)}</p>
           {stripesUI(obj.stripes, (stripes) => object({ stripes }))}
-          <ColorPick label={t('objEdge')} value={obj.edge} onChange={(v) => object({ edge: v })} palette={palette} lang={lang} t={t} allowNone />
+          <ColorPick label={t('objEdge')} value={obj.edge} onChange={(v) => object({ edge: v })} palette={palette} onAdd={addColor} lang={lang} t={t} allowNone />
           {!isBand && !isBox && obj.shape === 'rect' && (
             <>
               <Toggle label={t('objFringe')} checked={!!obj.fringe} onChange={(v) => object({ fringe: v ? { color: obj.stripes[0]?.color ?? firstColor, lengthCm: 4 } : undefined })} />
               {obj.fringe && (
                 <>
-                  <ColorPick label={t('fringeColor')} value={obj.fringe.color} onChange={(v) => v && object({ fringe: { ...obj.fringe!, color: v } })} palette={palette} lang={lang} t={t} />
+                  <ColorPick label={t('fringeColor')} value={obj.fringe.color} onChange={(v) => v && object({ fringe: { ...obj.fringe!, color: v } })} palette={palette} onAdd={addColor} lang={lang} t={t} />
                   {cm('fringeLength', obj.fringe.lengthCm, 1, 15, (v) => object({ fringe: { ...obj.fringe!, lengthCm: v } }))}
                 </>
               )}

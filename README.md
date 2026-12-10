@@ -18,6 +18,7 @@ It runs entirely in the browser. There is no server, no account and no AI servic
   - She sends a picture of the character, from the front and whole.
   - The app cuts it out, finds the head, body and legs, picks out the main colours, and drafts a character from them.
   - She checks each step: the cut-out, the guide lines, then the colours and parts, which she can change in a form or pick from the picture with a pipette (⌖).
+  - Every colour choice also offers "Outra cor…": she taps a colour map (or a row of greys), makes it softer or more vivid, and sees it with its yarn name. A hex code is shown and can be typed, but never has to be. Her colours are kept with the character and named in the recipe like the others.
   - She can add up to four more pictures of the same character: from the side, the back, the front or close up. Each has its own cut-out, and on any of them she can pick a colour or tap a part to measure it; each is scaled to the main picture by the character's height (a close-up by the head). A side view shows how far a snout, a belly or a tail sticks out, and a back view how far the hair hangs; she adds or ignores what they find. A sheet with the character from several sides can be split into pictures.
   - Everything runs on the device, with ordinary image processing, and nothing is uploaded. Optional on-device AI helpers can do the hard cut-outs, trace a tapped part by its shape, and suggest the body shape.
 - **Saved recipes: done.** See [Saved recipes](#saved-recipes).

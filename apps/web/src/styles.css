@@ -345,6 +345,22 @@ button.link.quiet { color: var(--muted, #776b63); }
 .swatches { display: flex; flex-wrap: wrap; gap: 0.35rem; }
 .sw { width: 2rem; height: 2rem; padding: 0; border-radius: 50%; border: 2px solid rgb(0 0 0 / 0.15); }
 .sw.on { outline: 3px solid var(--accent); outline-offset: 2px; }
+/* A colour of her own: a map to tap, a softness slider, a row of greys and a preview. */
+.add-color { justify-self: start; display: inline-flex; align-items: center; gap: 0.45rem; font-size: 0.9rem; padding: 0.25rem 0.75rem 0.25rem 0.4rem; }
+.add-color .rainbow { width: 1.4rem; height: 1.4rem; border-radius: 50%; border: 2px solid rgb(0 0 0 / 0.15);
+  background: conic-gradient(#e53935, #fb8c00, #fdd835, #43a047, #1e88e5, #5e35b1, #d81b60, #e53935); }
+.mixer { display: grid; gap: 0.45rem; padding: 0.6rem; border-radius: 10px; background: var(--card, #fff); border: 1px solid var(--line); }
+.mixer .hint { margin: 0; }
+.mixer-map, .mixer-greys { display: block; width: 100%; height: auto; border-radius: 8px; touch-action: none; cursor: crosshair; border: 1px solid rgb(0 0 0 / 0.12); }
+.mixer-map:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.mixer-soft { display: flex; align-items: center; gap: 0.5rem; }
+.mixer-soft input[type=range] { flex: 1; min-width: 0; height: 0.7rem; border-radius: 999px; -webkit-appearance: none; appearance: none; }
+.mixer-ends { font-size: 0.8rem; color: var(--muted); }
+.mixer-out { display: flex; align-items: center; gap: 0.7rem; }
+.mixer-out > span:last-child { display: grid; gap: 0.2rem; }
+.mixer-swatch { width: 3rem; height: 3rem; border-radius: 50%; border: 2px solid rgb(0 0 0 / 0.15); flex: none; }
+.mixer-code { font-size: 0.8rem; color: var(--muted); }
+.mixer-code input { font: inherit; font-family: ui-monospace, monospace; padding: 0.1rem 0.3rem; width: 6.5rem; }
 .icard { border: 1px solid var(--line); border-radius: 10px; padding: 0.5rem 0.7rem; display: grid; gap: 0.4rem; }
 .icard-head { display: flex; justify-content: space-between; align-items: baseline; }
 select.add { padding: 0.45rem 0.6rem; border: 1px dashed var(--accent); border-radius: 10px; background: var(--card); color: var(--accent); }

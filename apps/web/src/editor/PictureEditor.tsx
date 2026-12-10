@@ -188,7 +188,9 @@ export function PictureEditor({ lang, t, itemLabel, heightCm, file, initial, onC
   useEffect(() => {
     if (!follow || !analysis) return;
     const character = specFromAnalysis(analysis, heightCm, name, draft?.character.template);
-    setDraft({ character: { ...character, id: draft?.character.id ?? character.id }, palette: [...analysis.palette, ...PALETTE] });
+    // Her own colours stay in the palette when the picture is read again.
+    const mine = draft?.palette.filter((c) => c.id.startsWith('custom')) ?? [];
+    setDraft({ character: { ...character, id: draft?.character.id ?? character.id }, palette: [...analysis.palette, ...mine, ...PALETTE] });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [analysis, follow, heightCm]);
 
@@ -880,6 +882,7 @@ export function PictureEditor({ lang, t, itemLabel, heightCm, file, initial, onC
               <CharacterForm
                 character={draft.character}
                 palette={draft.palette}
+                onPalette={(palette) => setDraft((d) => d && { ...d, palette })}
                 lang={lang}
                 t={t}
                 itemLabel={itemLabel}
