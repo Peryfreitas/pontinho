@@ -667,6 +667,12 @@ export const MESSAGES: Record<string, Entry> = {
   x_beret: e(() => 'Boina', () => 'Beret'),
   x_shield: e(() => 'Escudo', () => 'Shield'),
   x_patch: e(() => 'Aplique redondo', () => 'Round patch'),
+  x_snout: e(() => 'Focinho', () => 'Snout'),
+  x_belly: e(() => 'Barriga', () => 'Belly'),
+  x_snout_nose: e(
+    () => 'Se tiver nariz, borde (ou prenda o nariz de segurança) na ponta do focinho antes de encher e costurar.',
+    () => 'If it has a nose, embroider it (or fit the safety nose) on the tip of the snout before stuffing and sewing on.',
+  ),
   x_named: e((p) => p.name, (p) => p.name),
   x_what_n: e((p) => `${p.what} (${p.n})`, (p) => `${p.what} (${p.n})`),
   x_size_tube: e((p) => `Tamanho: ~${p.l} cm de comprimento, ~${p.w} cm de largura na parte mais larga.`, (p) => `Size: ~${p.l} cm long, ~${p.w} cm across at the widest.`),
@@ -753,6 +759,10 @@ export const MESSAGES: Record<string, Entry> = {
   how_x_nose: e(
     () => 'saindo do nariz e passando por baixo do olho até a lateral da cabeça',
     () => 'from the nose, under the eye, to the side of the head',
+  ),
+  how_x_snout: e(
+    () => 'no meio do rosto, com a borda de cima logo abaixo dos olhos; costure em volta toda, enchendo pouco',
+    () => 'centre of the face, its top edge just below the eyes; sew all round, stuffing lightly',
   ),
   how_x_back: e(
     (p) => (p.n === '1' ? 'nas costas, no centro' : p.n === '2' ? `nas costas, ${p.g === 'f' ? 'uma' : 'um'} de cada lado da coluna` : 'em fila no meio das costas, de cima para baixo'),

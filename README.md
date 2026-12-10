@@ -18,6 +18,7 @@ It runs entirely in the browser. There is no server, no account and no AI servic
   - She sends a picture of the character, from the front and whole.
   - The app cuts it out, finds the head, body and legs, picks out the main colours, and drafts a character from them.
   - She checks each step: the cut-out, the guide lines, then the colours and parts, which she can change in a form or pick from the picture with a pipette (⌖).
+  - She can add up to four more pictures of the same character: from the side, the back, the front or close up. Each has its own cut-out, and on any of them she can pick a colour or tap a part to measure it; each is scaled to the main picture by the character's height (a close-up by the head). A side view shows how far a snout, a belly or a tail sticks out, and a back view how far the hair hangs; she adds or ignores what they find. A sheet with the character from several sides can be split into pictures.
   - Everything runs on the device, with ordinary image processing, and nothing is uploaded. Optional on-device AI helpers can do the hard cut-outs, trace a tapped part by its shape, and suggest the body shape.
 - **Saved recipes: done.** See [Saved recipes](#saved-recipes).
 - **Web app:** tickable rounds, print, copy, and download as text. It works on phones.
@@ -67,7 +68,7 @@ A file is plain JSON:
 | `format`, `version` | `"pontinho-recipe"`, `1` |
 | `id`, `name`, `savedAt`, `app` | Identity, her name for it, when it was saved, and the app version that saved it |
 | `project` | Everything needed to make the recipe again: the character, its colours, which parts, and the settings (mode, height, yarn, hook, stitch, proportions, measured sample) |
-| `picture` | Optional: the scaled-down picture (JPEG data URL), her cut-out (run-length encoded) and her guide lines |
+| `picture` | Optional: the scaled-down picture (JPEG data URL), her cut-out (run-length encoded) and her guide lines, and any more pictures of the character (`views`: what each shows, the picture and its cut-out, and a close-up's head lines) |
 | `snapshot` | The recipe exactly as it was generated |
 | `progress` | The rounds she has ticked. It is kept up to date while she crochets |
 

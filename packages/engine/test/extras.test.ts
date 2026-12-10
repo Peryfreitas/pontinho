@@ -170,6 +170,28 @@ describe('extra parts', () => {
     }
   });
 
+  it('makes a snout and a belly as short domes, as wide and as deep as a side view measured', () => {
+    const g = makeGauge();
+    for (const [kind, lengthCm, widthCm] of [['snout', 1.5, 3], ['snout', 3, 2.5], ['belly', 1, 6], ['belly', 2, 8]] as const) {
+      const [p] = piecesOf([{ ...defaultExtra(kind, 25, 'x', 'red'), lengthCm, widthCm, tipCm: widthCm * 0.9 }]);
+      const counts = p.rows.map((r) => r.count);
+      // A rounded start (6 stitches), never narrower again, open to sew on all round, lightly stuffed.
+      expect(p.start).toEqual({ type: 'magic_ring', n: 6 });
+      for (let i = 1; i < counts.length; i++) expect(counts[i]).toBeGreaterThanOrEqual(counts[i - 1]);
+      expect(p.finish).toEqual({ type: 'open' });
+      expect(p.stuffing).toBe('light');
+      expect(Math.abs((counts[counts.length - 1] * g.stitchCm) / Math.PI - widthCm)).toBeLessThan(2 * g.stitchCm);
+      // The rounds run over the dome's surface: at least as long as it sticks out, at most a quarter circle more.
+      expect(counts.length * g.rowCm).toBeGreaterThan(lengthCm - 2 * g.rowCm);
+      expect(counts.length * g.rowCm).toBeLessThan(lengthCm + 0.6 * widthCm);
+    }
+    // The snout goes on the face below the eyes, and says where its nose goes.
+    const out = generate({ character: withExtras([defaultExtra('snout', 25, 's', 'red')]), palette: PALETTE, selection: [{ kind: 'extra' }], fit: whole() });
+    const text = toMarkdown(renderOutput(out, 'en'));
+    expect(text).toContain('just below the eyes');
+    expect(text).toContain('tip of the snout');
+  });
+
   it('leaves out wire, skewers and card for a baby', () => {
     const extras = (['handle', 'blade', 'whip'] as const).map((k, i) => defaultExtra(k, 25, `x${i}`, 'red'));
     const md = (forBaby: boolean) => {

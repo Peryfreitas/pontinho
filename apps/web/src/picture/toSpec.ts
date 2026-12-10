@@ -2,6 +2,7 @@
 import type { BodyPlan, CharacterSpec, FreePiece, FreeShape, GarmentSpec, ObjectSpec, PaletteColor, Stripe } from '@pontinho/engine';
 import { bodyWidthByColour, colours, dominant, faceEnd, flare, guessRoles, hairBelowNeck, measure, shapeClues, solidPixels, suggestProportions, type Img, type Mask, type Measures, type Role, type Swatch } from './analyze';
 import { picturePalette } from './colorNames';
+import type { SavedView } from './views';
 
 /** What she keeps of a picture: the scaled-down image, her cut-out and her guide lines. */
 export interface SavedPicture {
@@ -10,6 +11,8 @@ export interface SavedPicture {
   /** Run-length cut-out (see encodeMask). */
   mask: string;
   guides: { neck?: number; legs?: number | null };
+  /** More pictures of the same character (side, back, close-up…), each with its own cut-out. */
+  views?: SavedView[];
 }
 
 /**

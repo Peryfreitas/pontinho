@@ -376,8 +376,11 @@ export interface Shape {
   elong: number;
 }
 
-/** The part's length, widths and bend. The base is the end that touches the rest of the character. */
-export function shapeOf(region: Uint8Array, mask: Mask, w: number, h: number, centre?: { x: number; y: number }): Shape {
+/**
+ * The part's length, widths and bend. The base is the end that touches the rest of the character. `zoom`: how much
+ * bigger than in the main picture this picture shows the character (a close-up's outlines are thicker in pixels).
+ */
+export function shapeOf(region: Uint8Array, mask: Mask, w: number, h: number, centre?: { x: number; y: number }, zoom = 1): Shape {
   const ax = axes(region, w);
   let any = -1;
   for (let p = 0; p < region.length && any < 0; p++) if (region[p]) any = p;
@@ -390,7 +393,7 @@ export function shapeOf(region: Uint8Array, mask: Mask, w: number, h: number, ce
   // a whole edge, and its far corner would make the part look longer and bent.
   // An edge touches the rest of the character when no background is near: past a free edge there is only the outline,
   // then the background.
-  const inner = erode(mask, w, h, 5);
+  const inner = erode(mask, w, h, Math.max(2, Math.round(5 * zoom)));
   const touching = new Uint8Array(region.length);
   let touchA = 0, touchB = 0;
   for (let p = 0; p < region.length; p++) {
@@ -580,20 +583,25 @@ export interface Measured {
 
 /**
  * The extra part's sizes, curve, outline, count and place from the traced patch. `heightCm` is the doll's height: the
- * doll in the picture (from the top of the head, horns left out, to the feet) is that tall.
+ * doll in the picture (from the top of the head, horns left out, to the feet) is that tall. Another view of the
+ * character (item 8) gives its own scale (`cmPerPx`) and says what it shows: seen from the side, one horn or ear
+ * hides the other and the head's front and back are left and right; seen from behind, the face's places are the back
+ * of the head.
  */
 export function measurePart(
   kind: ExtraKind, img: Img, mask: Mask, traced: Traced, m: Measures, heightCm: number, current: Pick<ExtraSpec, 'at' | 'count'>,
-  sensitivity = 1, px: Px = pixels(img),
+  sensitivity = 1, px: Px = pixels(img), view: { cmPerPx?: number; zoom?: number; kind?: 'front' | 'side' | 'back' | 'close' } = {},
 ): Measured {
   const { width: w, height: h } = img;
-  const cm = heightCm / Math.max(1, m.bottom - m.headTop + 1);
-  const shape = shapeOf(traced.region, mask, w, h, { x: m.cx, y: (m.neck + (m.legs ?? m.bottom)) / 2 });
+  const cm = view.cmPerPx ?? heightCm / Math.max(1, m.bottom - m.headTop + 1);
+  const shape = shapeOf(traced.region, mask, w, h, { x: m.cx, y: (m.neck + (m.legs ?? m.bottom)) / 2 }, view.zoom);
   const found = COUNTED.includes(kind) ? countLike(img, mask, traced, shape, sensitivity, px) : current.count;
   const offCentre = Math.abs(shape.centre.x - m.cx) > 0.12 * m.headW;
   // One horn in the middle of the head is a unicorn's; one wing, ear or extra limb means the other is hidden.
-  const count = found === 1 && PAIRS.includes(kind) && (kind !== 'horn' || offCentre) ? 2 : found;
-  const at = placeOf(kind, shape.base, m, current.at);
+  const count = found === 1 && PAIRS.includes(kind) && (kind !== 'horn' || offCentre) ? 2 : found === 1 && view.kind === 'side' ? current.count : found;
+  let at = placeOf(kind, shape.base, m, current.at);
+  if (view.kind === 'side' && at !== 'head_top' && BY_POSITION.includes(kind)) at = current.at;
+  if (view.kind === 'back' && (at === 'forehead' || at === 'chin')) at = 'head_back';
   const kindShape = EXTRA_SHAPE[kind];
   const size = (v: number, min: number) => Math.max(min, r1(v * cm));
   const patch: Measured['patch'] = { count, at, lengthCm: 0, widthCm: 0 };

@@ -102,7 +102,8 @@ export type ExtraKind =
   | 'horn' | 'spike' | 'tail' | 'ear' | 'limb' | 'ponytail' | 'handle' | 'blade' | 'mallet'
   | 'wing' | 'cape' | 'dewlap' | 'crown'
   | 'whip' | 'nose_tube' | 'strap'
-  | 'beret' | 'shield' | 'patch';
+  | 'beret' | 'shield' | 'patch'
+  | 'snout' | 'belly';
 export type ExtraShape = 'tube' | 'flat' | 'cord' | 'disc';
 /** Where it goes: a place on the head or body, in the hand, or kept loose (made apart). */
 export type ExtraAt =

@@ -308,6 +308,17 @@ button.icon { padding: 0.25rem 0.55rem; font-size: 1.05rem; line-height: 1; }
 .stepper button { font-size: 0.85rem; padding: 0.25rem 0.7rem; }
 .stepper li.on button { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 .stepper li.done button { border-color: var(--ok); }
+/* More pictures of the character (item 8): a chip per picture, and what the other pictures say. */
+.views { margin-bottom: 0.5rem; }
+.view-chips { display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center; }
+.view-chips button { font-size: 0.85rem; padding: 0.25rem 0.7rem; border-radius: 999px; }
+.view-chips .add-view { border-style: dashed; background: var(--bg); }
+.views > .hint { margin: 0.35rem 0 0; }
+.view-tools { margin-bottom: 0.6rem; }
+.readings ul { list-style: disc; }
+.readings li { margin: 0.25rem 0; }
+.readings button.link { margin-right: 0.5rem; }
+button.link.quiet { color: var(--muted, #776b63); }
 
 .canvas-box { display: grid; place-items: center; background: repeating-conic-gradient(#f3eee8 0% 25%, #fbf8f4 0% 50%) 0 0 / 18px 18px; border-radius: 10px; min-height: 120px; }
 .canvas-box canvas { display: block; touch-action: manipulation; border-radius: 6px; }

@@ -14,6 +14,7 @@ import { TAPS } from './taps';
 import { SCENES as SCENES1, type Part, type Scene, type Style } from './scenes';
 import { SCENES2 } from './scenes2';
 import { changes, scoreScene, totals, type SceneResult, type SceneScore } from './score';
+import { previewViews, runViews, type ViewResult } from './views';
 const SCENES = [...SCENES1, ...SCENES2];
 
 const SINK = '/__bench';
@@ -439,12 +440,19 @@ async function main() {
       }
     }
   }
+  let views: ViewResult[] = [];
+  if (!only || only.split(',').includes('views'))
+    views = await runViews(log).catch((e) => {
+      log(`FAIL views: ${(e as Error).stack}`);
+      return [];
+    });
   const scores = results.map(scoreScene);
   const ua = navigator.userAgent;
-  await fetch(`${SINK}/save/results${only ? '-partial' : ''}.json`, { method: 'POST', body: JSON.stringify({ when: new Date().toISOString(), ua, scores, results, photos }, null, 1) });
+  await fetch(`${SINK}/save/results${only ? '-partial' : ''}.json`, { method: 'POST', body: JSON.stringify({ when: new Date().toISOString(), ua, scores, results, photos, views }, null, 1) });
   if (q.get('save') === 'baseline' && !only) await fetch(`${SINK}/baseline`, { method: 'POST', body: JSON.stringify({ when: new Date().toISOString(), scores }, null, 1) });
   const base = await fetch('./baseline.json').then((x) => (x.ok ? x.json() : null)).catch(() => null);
   showScorecard(scores, base?.scores ?? null, base?.when ?? null);
+  if (views.length) showViews(views);
   log('DONE');
   (window as unknown as { benchDone: boolean }).benchDone = true;
 }
@@ -497,13 +505,25 @@ async function preview(id: string) {
   document.getElementById('grid')!.append(im);
 }
 
+/** Several pictures of one character (item 8): one line per check. */
+function showViews(views: ViewResult[]) {
+  const el = document.createElement('section');
+  el.innerHTML = `<h2>Several pictures (item 8): ${views.filter((v) => v.ok).length} / ${views.length}</h2><table>${views
+    .map((v) => `<tr><td>${v.ok ? '✓' : '✗'}</td><td>${v.title}</td><td><small>${v.got}</small></td></tr>`)
+    .join('')}</table>`;
+  document.getElementById('log')!.before(el);
+}
+
 const q = new URLSearchParams(location.search);
-if (q.has('preview')) (async () => { for (const id of (q.get('preview') || SCENES.map((s) => s.id).join(',')).split(',')) await preview(id); log('DONE'); })();
+if (q.has('views')) (async () => { for (const b of await previewViews()) { const im = new Image(); im.src = URL.createObjectURL(b); im.style.height = '300px'; im.style.border = '1px solid #ccc'; document.getElementById('grid')!.append(im); } log('DONE'); })();
+else if (q.has('preview')) (async () => { for (const id of (q.get('preview') || SCENES.map((s) => s.id).join(',')).split(',')) await preview(id); log('DONE'); })();
 else if (q.has('run')) main();
 
 // For checking one scene from the browser console: await bench.load('id') gives the picture as the app reads it.
 (window as unknown as { bench: unknown }).bench = {
   scenes: SCENES,
+  /** The several-pictures checks alone (item 8). */
+  views: () => runViews(console.log),
   load: async (id: string) => loadPicture(await renderFile(SCENES.find((s) => s.id === id)!)),
   /** The scene as the file a user would send (for trying the app's upload). */
   file: (id: string) => renderFile(SCENES.find((s) => s.id === id)!),

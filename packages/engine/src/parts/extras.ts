@@ -13,6 +13,7 @@ import { armLayout } from './body';
 
 export const EXTRA_SHAPE: Record<ExtraKind, ExtraShape> = {
   horn: 'tube', spike: 'tube', tail: 'tube', ear: 'tube', limb: 'tube', ponytail: 'tube', handle: 'tube', blade: 'tube', mallet: 'tube',
+  snout: 'tube', belly: 'tube',
   wing: 'flat', cape: 'flat', dewlap: 'flat', crown: 'flat',
   whip: 'cord', nose_tube: 'cord', strap: 'cord',
   beret: 'disc', shield: 'disc', patch: 'disc',
@@ -54,6 +55,9 @@ const START: Record<ExtraKind, Start> = {
   beret: { l: 0.6, w: 0, count: 1, at: 'head_top' },
   shield: { l: 0.3, w: 0, count: 1, at: 'hand', layers: 2 },
   patch: { l: 0.1, w: 0, count: 1, at: 'chest', layers: 1 },
+  // How far they stick out (seen from the side) and how wide they are: a muzzle on the face, a round belly.
+  snout: { l: 0.05, w: 0.12, tip: 0.11, count: 1, at: 'nose' },
+  belly: { l: 0.04, w: 0.2, tip: 0.19, count: 1, at: 'chest' },
 };
 
 const r1 = (x: number) => Math.round(x * 10) / 10;
@@ -99,6 +103,8 @@ const TUBE: Partial<Record<ExtraKind, TubeStyle>> = {
   handle: { flatTip: true, base: 'closed', stuffing: 'firm', core: 'rod' },
   blade: { base: 'fold', stuffing: 'none', core: 'card', pointWidths: 1.2 },
   mallet: { flatTip: true, base: 'closed', stuffing: 'firm' },
+  snout: { base: 'open', stuffing: 'light' },
+  belly: { base: 'open', stuffing: 'light' },
 };
 
 /**
@@ -259,6 +265,7 @@ function tubePiece(c: Ctx, xs: ExtraSpec, name: Msg): Made {
   }
   if (style.core && c.forBaby) notes.push(m('x_baby_no_core'));
   if (xs.kind === 'ear') after.push(m('x_ear_shape'));
+  if (xs.kind === 'snout') after.push(m('x_snout_nose'));
   const last = counts[counts.length - 1];
   const finish: Piece['finish'] = style.base === 'closed' ? { type: 'close' } : fold ? { type: 'fold_close', n: Math.floor(last / 2) } : { type: 'open' };
   const piece: Piece = {
@@ -404,7 +411,7 @@ function discPiece(c: Ctx, xs: ExtraSpec, name: Msg): Made {
 
 // ─── Where it goes ─────────────────────────────────────────────────────────────────────────────
 /** Kinds whose Portuguese name is feminine (the placement sentences agree with it). */
-const FEMININE_PT: ExtraKind[] = ['tail', 'ear', 'blade', 'mallet', 'wing', 'cape', 'dewlap', 'crown', 'strap', 'beret'];
+const FEMININE_PT: ExtraKind[] = ['tail', 'ear', 'blade', 'mallet', 'wing', 'cape', 'dewlap', 'crown', 'strap', 'beret', 'belly'];
 
 /** Pieces that hold a blade or a mallet head: sewn onto the end of a handle made as another extra part. */
 const ON_HANDLE: ExtraKind[] = ['blade', 'mallet'];
@@ -437,7 +444,8 @@ function placement(c: Ctx, xs: ExtraSpec, what: Msg): { placements: Placement[];
   };
   const [onto, rows] = P[xs.at];
   return {
-    placements: [{ what, onto, rows, how: m(`how_x_${xs.at}`, { n: xs.count, gap: d.eyeGap, g: FEMININE_PT.includes(xs.kind) ? 'f' : 'm' }) }],
+    // A snout sits on the face where a nose tube starts, but it is sewn on all round.
+    placements: [{ what, onto, rows, how: m(xs.kind === 'snout' && xs.at === 'nose' ? 'how_x_snout' : `how_x_${xs.at}`, { n: xs.count, gap: d.eyeGap, g: FEMININE_PT.includes(xs.kind) ? 'f' : 'm' }) }],
     connects: [xs.at === 'hand' ? m('connect_x_held') : m('connect_x_sewn', { piece: m(`piece_${onto}`) })],
   };
 }
