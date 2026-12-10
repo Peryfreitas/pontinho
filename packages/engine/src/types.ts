@@ -16,8 +16,8 @@ export interface Msg {
 }
 
 // ─── Stitches ───────────────────────────────────────────────────────────────────────────────────
-/** sc/hdc/dc/slst/loop: use 1, make 1 · inc: use 1, make 2 · dec: use 2, make 1 · ch: use 0, make 1 · skip: use 1, make 0 */
-export type StitchKind = 'sc' | 'inc' | 'dec' | 'hdc' | 'dc' | 'slst' | 'loop' | 'ch' | 'skip';
+/** sc/hdc/dc/slst/loop: use 1, make 1 · inc: use 1, make 2 · inc3: use 1, make 3 (an oval's ends) · dec: use 2, make 1 · ch: use 0, make 1 · skip: use 1, make 0 */
+export type StitchKind = 'sc' | 'inc' | 'inc3' | 'dec' | 'hdc' | 'dc' | 'slst' | 'loop' | 'ch' | 'skip';
 
 /** Optional tag that changes how an operation is phrased (e.g. "sc 4 through the arm"). */
 export type OpTag =
@@ -48,6 +48,8 @@ export type Start =
   | { type: 'magic_ring'; n: number; keepOpen?: boolean }
   | { type: 'chain_ring'; n: number }
   | { type: 'chain_row'; n: number }
+  /** An oval: a chain of n (plus 1 to turn), round 1 worked along both sides of it. */
+  | { type: 'oval_chain'; n: number }
   | { type: 'legs_join'; legSts: number; bridge: number }
   | { type: 'from_rail'; piece: Msg; row: number; n: number };
 

@@ -96,6 +96,8 @@ export const MESSAGES: Record<string, Entry> = {
 
   // ── Cover ──────────────────────────────────────────────────────────────────────────────────
   cover_whole: e((p) => `Personagem inteiro, ~${p.h} cm de altura`, (p) => `Entire character, ~${p.h} cm tall`),
+  cover_object: e((p) => (p.w === p.l ? `Peça inteira, ~${p.w} cm de diâmetro` : `Peça inteira, ~${p.w} × ${p.l} cm`), (p) => (p.w === p.l ? `Entire piece, ~${p.w} cm across` : `Entire piece, ~${p.w} × ${p.l} cm`)),
+  cover_band: e((p) => `Faixa para um objeto de ~${p.w} cm de diâmetro, ~${p.l} cm de altura`, (p) => `Band for an object ~${p.w} cm across, ~${p.l} cm tall`),
   cover_base: e((p) => `Peças para a sua base “${p.base}”`, (p) => `Parts for your base “${p.base}”`),
   cover_standalone: e(() => 'Peças avulsas', () => 'Standalone pieces'),
   cover_gauge: e(
@@ -145,6 +147,65 @@ export const MESSAGES: Record<string, Entry> = {
     (p) => `Prenda o fio em uma das alças da frente da carreira ${p.prev} da peça “${p.piece}” (as que ficaram livres quando a carreira ${p.row} foi feita pela alça de trás) e trabalhe nessas alças:`,
     (p) => `Join the yarn in a front loop of round ${p.prev} of the “${p.piece}” (the loops left free when round ${p.row} was worked in BLO) and work into those loops:`,
   ),
+  start_oval_chain: e(
+    (p) => `Faça ${p.n} corr. A 1ª volta é feita dos dois lados da corrente; depois, trabalhe em espiral em volta dela.`,
+    (p) => `Ch ${p.n}. Round 1 is worked along both sides of the chain; then work in a spiral around it.`,
+  ),
+  // Objects: flat pieces and bands.
+  recipe_flat_round: e(() => 'Peça redonda', () => 'Round piece'),
+  recipe_flat_oval: e(() => 'Peça oval', () => 'Oval piece'),
+  recipe_flat_rect: e(() => 'Peça retangular', () => 'Rectangular piece'),
+  recipe_band: e(() => 'Faixa (capa)', () => 'Band (sleeve)'),
+  piece_object: e(() => 'Peça', () => 'Piece'),
+  piece_band: e(() => 'Faixa', () => 'Band'),
+  piece_tab: e(() => 'Lingueta', () => 'Tab'),
+  obj_joined: e(
+    () => 'Para as cores ficarem em faixas retas, em vez de espiral feche cada volta com 1 pbx no 1º ponto e faça 1 corr antes da próxima (a corr não conta como ponto).',
+    () => 'For straight colour bands, instead of a spiral close each round with a sl st into its first stitch and ch 1 before the next (the ch doesn’t count as a stitch).',
+  ),
+  obj_keep_flat: e(
+    () => 'A peça deve ficar lisa. Se ondular, use uma agulha um pouco menor; se curvar para cima como uma tigela, use uma maior.',
+    () => 'The piece should lie flat. If it ruffles, use a slightly smaller hook; if it cups like a bowl, use a larger one.',
+  ),
+  obj_size_round: e((p) => `Tamanho: ~${p.d} cm de diâmetro.`, (p) => `Size: ~${p.d} cm across.`),
+  obj_size_flat: e((p) => `Tamanho: ~${p.w} × ${p.l} cm.`, (p) => `Size: ~${p.w} × ${p.l} cm.`),
+  obj_oval_round: e(() => 'Quase tão larga quanto comprida: feita redonda, no tamanho maior.', () => 'Almost as wide as it is long: made round, at the larger size.'),
+  obj_border: e(
+    (p) => `Borda: com o fio ${p.color}, faça 1 volta de pb em toda a volta da peça, com 1 pb na ponta de cada carreira e 3 pb em cada canto; feche com 1 pbx.`,
+    (p) => `Border: with ${p.color}, work 1 round of sc all around the piece, 1 sc at the end of each row and 3 sc in each corner; join with a sl st.`,
+  ),
+  obj_fringe: e(
+    (p) => `Franja: corte ${p.n} fios ${p.color} de ${p.cm} cm. Em ponto sim, ponto não das duas pontas (a corrente inicial e a última carreira), dobre 2 fios ao meio, passe a dobra pelo ponto com a agulha e puxe as pontas por dentro da dobra. Apare no fim.`,
+    (p) => `Fringe: cut ${p.n} strands of ${p.color}, ${p.cm} cm each. In every other stitch of both ends (the starting chain and the last row), fold 2 strands in half, pull the fold through the stitch with the hook and draw the ends through the fold. Trim at the end.`,
+  ),
+  obj_size_band: e(
+    (p) => `Tamanho: ~${p.c} cm de volta embaixo, justinha num objeto de ~${p.d} cm de diâmetro, e ~${p.h} cm de altura.`,
+    (p) => `Size: ~${p.c} cm round at the bottom, snug on an object ~${p.d} cm across, and ~${p.h} cm tall.`,
+  ),
+  obj_size_band_top: e((p) => `Em cima: ~${p.c} cm de volta, para ~${p.d} cm de diâmetro.`, (p) => `At the top: ~${p.c} cm round, for ~${p.d} cm across.`),
+  obj_size_band_open: e(
+    (p) => `Tamanho: ~${p.c} cm de comprimento e ~${p.h} cm de altura: dá a volta num objeto de ~${p.d} cm de diâmetro, deixando ~3 cm para a alça.`,
+    (p) => `Size: ~${p.c} cm long and ~${p.h} cm tall: it wraps an object ~${p.d} cm across, leaving ~3 cm for the handle.`,
+  ),
+  obj_taper_flat: e(
+    () => 'O objeto é mais largo embaixo ou em cima: com a abertura para a alça, a faixa sai reta, na medida do meio.',
+    () => 'The object is wider at the bottom or the top: open for the handle, the band is straight, at the middle size.',
+  ),
+  obj_handle_band: e(
+    () => 'A faixa dá a volta no objeto e as pontas param dos dois lados da alça.',
+    () => 'The band wraps round the object, its ends stopping either side of the handle.',
+  ),
+  obj_tab_loop: e(
+    () => 'Na ponta livre, faça uma alça de correntinhas do tamanho do botão e prenda com 1 pbx.',
+    () => 'At the free end, chain a loop the size of the button and fix it with a sl st.',
+  ),
+  obj_tab_how: e(
+    () => 'Costure a outra ponta da lingueta numa ponta da faixa, no meio da altura, e o botão na outra ponta. A lingueta passa por cima ou por baixo da alça e abotoa.',
+    () => 'Sew the tab’s other end to one end of the band, halfway up, and the button to the other end. The tab passes over or under the handle and buttons.',
+  ),
+  obj_extra_button: e(() => '1 botão de ~1,5 cm', () => '1 button, ~1.5 cm'),
+  connect_band: e(() => 'Fica justinha em volta do objeto: vista por baixo.', () => 'Fits snugly round the object: slide it on from below.'),
+  connect_band_open: e(() => 'Envolve o objeto e fecha com a lingueta abotoada.', () => 'Wraps round the object and closes with the buttoned tab.'),
   row1_from_2nd: e(() => 'A partir da 2ª corr do gancho: ', () => 'Starting in the 2nd ch from the hook: '),
   row1_mr: e((p) => `${p.n} pb no AM`, (p) => `${p.n} sc in MR`),
   finish_close: e(
@@ -632,6 +693,7 @@ export const MESSAGES: Record<string, Entry> = {
   asm_beast_head: e(() => 'Costure a cabeça na ponta da frente do corpo, em cima, um pouco inclinada para cima.', () => 'Sew the head onto the front end of the body, on top, tilted slightly up.'),
   asm_centaur: e(() => 'Costure a base do tronco da boneca em cima do corpo de cavalo, perto do peito.', () => 'Sew the base of the doll’s torso on top of the horse body, near the chest end.'),
   asm_fish_tail: e(() => 'Encha a cauda e costure a boca dela em volta da base do tronco. Costure a barbatana na ponta da cauda.', () => 'Stuff the tail and sew its open end round the base of the torso. Sew the fin onto the tip of the tail.'),
+  asm_object_extras: e(() => 'Costure as peças extras na peça onde quiser.', () => 'Sew the extra parts onto the piece wherever you like.'),
   asm_hair: e(() => 'Coloque o cabelo depois do rosto pronto.', () => 'Add the hair once the face is finished.'),
   asm_items: e(() => 'Depois, roupas, acessórios e detalhes, nas posições abaixo.', () => 'Then the clothes, accessories and details, at the positions below.'),
   asm_extras: e(

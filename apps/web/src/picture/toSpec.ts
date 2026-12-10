@@ -1,6 +1,6 @@
 /** From the picture's analysis to a first character description, which she then checks and edits. */
-import type { BodyPlan, CharacterSpec, GarmentSpec, PaletteColor } from '@pontinho/engine';
-import { bodyWidthByColour, colours, faceEnd, flare, guessRoles, hairBelowNeck, measure, shapeClues, solidPixels, suggestProportions, type Img, type Mask, type Measures, type Role, type Swatch } from './analyze';
+import type { BodyPlan, CharacterSpec, GarmentSpec, ObjectSpec, PaletteColor, Stripe } from '@pontinho/engine';
+import { bodyWidthByColour, colours, dominant, faceEnd, flare, guessRoles, hairBelowNeck, measure, shapeClues, solidPixels, suggestProportions, type Img, type Mask, type Measures, type Role, type Swatch } from './analyze';
 import { picturePalette } from './colorNames';
 
 /** What she keeps of a picture: the scaled-down image, her cut-out and her guide lines. */
@@ -101,10 +101,15 @@ const solidCache = new WeakMap<Uint8Array, Uint8Array>();
  * roles, it counts only solid pixels (inside a patch of their own colour) when the band has enough of them, so outlines
  * around small parts (paws, a fin) don't win.
  */
+function solidOf(a: Analysis): Uint8Array {
+  let solid = solidCache.get(a.index);
+  if (!solid) solidCache.set(a.index, (solid = solidPixels(a.index, a.width, a.index.length / a.width)));
+  return solid;
+}
+
 function commonest(a: Analysis, from: number, to: number, skip: (number | undefined)[] = []): number | undefined {
   const w = a.width;
-  let solid = solidCache.get(a.index);
-  if (!solid) solidCache.set(a.index, (solid = solidPixels(a.index, w, a.index.length / w)));
+  const solid = solidOf(a);
   const tally = (onlySolid: boolean) => {
     const n = new Map<number, number>();
     let total = 0;
@@ -125,6 +130,248 @@ function commonest(a: Analysis, from: number, to: number, skip: (number | undefi
   return best;
 }
 
+/** A run of one colour (palette index) along a line: from `at` to before `end`, `n` of its places read that colour. */
+type Run = { i: number; n: number; at: number; end: number };
+
+/** Runs of one colour along a line (undefined = nothing there, skipped). */
+function rawRuns(cols: (number | undefined)[]): Run[] {
+  const out: Run[] = [];
+  cols.forEach((c, k) => {
+    if (c === undefined) return;
+    const last = out[out.length - 1];
+    if (last && last.i === c) (last.n++, (last.end = k + 1));
+    else out.push({ i: c, n: 1, at: k, end: k + 1 });
+  });
+  return out;
+}
+
+/**
+ * Whether colour `d` is a shaded side of colour `l` (Lab): darker, the same hue, a little less vivid. Greys are never
+ * shades (a grey stripe on a white band is a stripe).
+ */
+export function isShadeOf(d: ArrayLike<number>, l: ArrayLike<number>): boolean {
+  const cd = Math.hypot(d[1], d[2]), cl = Math.hypot(l[1], l[2]);
+  if (cl < 12 || d[0] > l[0] - 6 || d[0] < l[0] - 40) return false;
+  const dh = Math.abs(Math.atan2(d[2], d[1]) - Math.atan2(l[2], l[1]));
+  return Math.min(dh, 2 * Math.PI - dh) < 0.26 && cd > 0.4 * cl && cd < 1.15 * cl;
+}
+
+/**
+ * Slivers (colour fringes and outlines between stripes, a shadow line) join their longer neighbour; at most 8 runs. With
+ * the colours' Lab, a thin run in a shade of its neighbour (a stripe's shaded side) joins it first.
+ */
+function tidy(rs: Run[], labOf?: (i: number) => ArrayLike<number>): Run[] {
+  let out = rs.map((r) => ({ ...r }));
+  const total = out.reduce((s, r) => s + r.n, 0);
+  const join = (k: number, into: number) => {
+    const t = out[into], r = out[k];
+    out[into] = { ...t, n: t.n + r.n, at: Math.min(t.at, r.at), end: Math.max(t.end, r.end) };
+    out.splice(k, 1);
+    const merged: Run[] = [];
+    for (const x of out) {
+      const last = merged[merged.length - 1];
+      if (last && last.i === x.i) merged[merged.length - 1] = { ...last, n: last.n + x.n, end: x.end };
+      else merged.push({ ...x });
+    }
+    out = merged;
+  };
+  if (labOf)
+    for (let k = 0; k < out.length; k++) {
+      const r = out[k];
+      if (r.n > 0.12 * total) continue;
+      const nb = [k - 1, k + 1].filter((j) => j >= 0 && j < out.length && out[j].n > r.n && isShadeOf(labOf(r.i), labOf(out[j].i)));
+      if (!nb.length) continue;
+      join(k, nb.sort((x, y) => out[y].n - out[x].n)[0]);
+      k = -1;
+    }
+  for (;;) {
+    let k = -1;
+    out.forEach((r, j) => (k < 0 || r.n < out[k].n) && (k = j));
+    if (k < 0 || out.length <= 1 || (out[k].n >= Math.max(2, 0.03 * total) && out.length <= 8)) break;
+    join(k, k === 0 ? 1 : k === out.length - 1 ? k - 1 : out[k - 1].n >= out[k + 1].n ? k - 1 : k + 1);
+  }
+  return out;
+}
+
+/**
+ * A flat piece or a band from the picture: its outline and its colour bands. Sizes can't be read from a picture: a
+ * flat piece starts 12 cm across (round) or 30 cm on its longer side, a band on an object 8 cm across, with the
+ * picture's proportions; she sets them in the editor.
+ * - Fringe: rows (or columns) at two ends broken into many strands, around a rectangle; left out of the shape.
+ * - A mug's handle: columns on one side that the object fills only partly; the band is then open for it.
+ * - Colours: rings from the centre out (round, oval), bands along the rows (rectangle) or from the bottom up (band); on
+ *   a band, the object's own colour above and below it is left out, and matching thin rims are its edge.
+ */
+export function objectFromAnalysis(a: Analysis, plan: 'flat_piece' | 'band'): ObjectSpec {
+  const w = a.width;
+  const h = a.index.length / w;
+  const { top: T, bottom: B, left: L, right: R } = a.measures;
+  const solid = solidOf(a);
+  const on = (x: number, y: number) => a.index[y * w + x] !== 255;
+  const colourOf = (x0: number, x1: number, y0: number, y1: number) => dominant(a.index, w, h, x0, x1, y0, y1, [], solid)?.i;
+  const id = (i: number) => a.palette[i].id;
+  const fillRow = (y: number, x0: number, x1: number) => {
+    let n = 0;
+    for (let x = x0; x <= x1; x++) n += on(x, y) ? 1 : 0;
+    return n / (x1 - x0 + 1);
+  };
+  const fillCol = (x: number, y0: number, y1: number) => {
+    let n = 0;
+    for (let y = y0; y <= y1; y++) n += on(x, y) ? 1 : 0;
+    return n / (y1 - y0 + 1);
+  };
+  /** Pieces of the outline a row (or column) crosses. */
+  const pieces = (n: number, at: (k: number) => boolean) => {
+    let c = 0;
+    for (let k = 0, prev = false; k < n; k++) {
+      const v = at(k);
+      if (v && !prev) c++;
+      prev = v;
+    }
+    return c;
+  };
+  const half = (x: number) => Math.max(1, Math.round(x * 2) / 2);
+  const toStripes = (rs: { i: number; n: number }[]): Stripe[] => rs.map((r) => ({ color: id(r.i), share: r.n }));
+  const labOf = (i: number) => a.swatches[i].lab;
+  const runs = (cols: (number | undefined)[]) => tidy(rawRuns(cols), labOf);
+
+  if (plan === 'band') {
+    // The object's columns: those it fills nearly top to bottom (a handle's loop fills a part).
+    const colFill = Array.from({ length: R - L + 1 }, (_, k) => fillCol(L + k, T, B));
+    const full = Math.max(...colFill);
+    let x0 = L, x1 = R;
+    while (x0 < x1 && colFill[x0 - L] < 0.7 * full) x0++;
+    while (x1 > x0 && colFill[x1 - L] < 0.7 * full) x1--;
+    const handle = Math.max(x0 - L, R - x1) >= 0.08 * (R - L + 1);
+    // Colours from the bottom up, across the object's columns.
+    const rows: (number | undefined)[] = [];
+    for (let y = B; y >= T; y--) rows.push(fillRow(y, x0, x1) > 0.3 ? colourOf(x0, x1, y, y) : undefined);
+    let raw = rawRuns(rows);
+    // The object's own colour above and below the band (a mug's white) is left out: the first large run from each end,
+    // when both are the same colour and it isn't in the band; or else the handle's colour, at either end. Whatever is
+    // beyond it (the coffee, a shadow line) goes too.
+    const total = raw.reduce((s2, r) => s2 + r.n, 0);
+    const big = (r: Run) => r.n >= 0.1 * total;
+    const lo0 = raw.findIndex(big);
+    const hi0 = raw.length - 1 - [...raw].reverse().findIndex(big);
+    let cut: [number, number] | null = null;
+    if (lo0 >= 0 && hi0 > lo0 + 1 && raw[lo0].i === raw[hi0].i && !raw.slice(lo0 + 1, hi0).some((r) => r.i === raw[lo0].i)) cut = [lo0, hi0];
+    else if (handle) {
+      const mug = colourOf(R - x1 > x0 - L ? x1 + 1 : L, R - x1 > x0 - L ? R : x0 - 1, T, B);
+      const outer = (r: Run) => r.i === mug && r.n >= 0.05 * total;
+      const a0 = raw.findIndex((r) => outer(r) && r.end <= 0.4 * rows.length);
+      const b0 = raw.length - 1 - [...raw].reverse().findIndex((r) => outer(r) && r.at >= 0.6 * rows.length);
+      if (mug !== undefined && (a0 >= 0 || b0 < raw.length)) cut = [a0, b0 < raw.length ? b0 : raw.length];
+    }
+    if (cut) raw = raw.slice(cut[0] + 1, cut[1]);
+    let rs = tidy(raw, labOf);
+    if (!rs.length) rs = runs(rows);
+    const from = rs[0].at;
+    const bandRows = rs[rs.length - 1].end - from;
+    let edge: string | undefined;
+    if (rs.length >= 3 && rs[0].i === rs[rs.length - 1].i && Math.max(rs[0].n, rs[rs.length - 1].n) <= 0.15 * bandRows) {
+      edge = id(rs[0].i);
+      rs = rs.slice(1, -1);
+    }
+    // Its width where the band starts and ends: a cup that widens to the top.
+    const widthAt = (k: number) => {
+      const y = B - from - k;
+      let n = 0;
+      for (let x = x0; x <= x1; x++) n += on(x, y) ? 1 : 0;
+      return n;
+    };
+    const avg = (ks: number[]) => ks.reduce((s, k) => s + widthAt(k), 0) / ks.length;
+    const lo = avg([1, 2, 3].map((k) => Math.min(bandRows - 1, k)));
+    const hi = avg([4, 3, 2].map((k) => Math.max(0, bandRows - k)));
+    const D = 8;
+    const ratio = lo > 0 ? hi / lo : 1;
+    return {
+      shape: 'round',
+      widthCm: D,
+      lengthCm: Math.min(25, half((D * bandRows) / Math.max(1, lo))),
+      ...(Math.abs(ratio - 1) > 0.06 ? { topCm: half(D * ratio) } : {}),
+      stripes: toStripes(rs),
+      ...(edge ? { edge } : {}),
+      opening: handle ? 'handle' : 'closed',
+    };
+  }
+
+  // Fringe: strands at two opposite ends (only around a rectangle).
+  let [y0, y1, x0, x1] = [T, B, L, R];
+  const strandsRow = (y: number) => pieces(R - L + 1, (k) => on(L + k, y)) >= 4;
+  const strandsCol = (x: number) => pieces(B - T + 1, (k) => on(x, T + k)) >= 4;
+  while (y0 < y1 && strandsRow(y0)) y0++;
+  while (y1 > y0 && strandsRow(y1)) y1--;
+  while (x0 < x1 && strandsCol(x0)) x0++;
+  while (x1 > x0 && strandsCol(x1)) x1--;
+  const area = (y1 - y0 + 1) * (x1 - x0 + 1);
+  let filled = 0;
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) filled += on(x, y) ? 1 : 0;
+  const rect = filled / area >= 0.9;
+  const fringeRows = y0 - T + B - y1;
+  const fringeCols = x0 - L + R - x1;
+  const fringeAcrossRows = fringeRows >= 0.03 * (B - T + 1) && fringeRows >= fringeCols;
+  const fringed = rect && (fringeAcrossRows || fringeCols >= 0.03 * (R - L + 1));
+  if (!rect || !fringed) [y0, y1, x0, x1] = rect ? [y0, y1, x0, x1] : [T, B, L, R];
+  const W = x1 - x0 + 1, H = y1 - y0 + 1;
+  const long = Math.max(W, H);
+  const cm = (px: number) => half((30 * px) / long);
+
+  if (rect) {
+    // Stripes along the rows: the way the colours change most (from fringe to fringe, when there is fringe).
+    const down = runs(Array.from({ length: H }, (_, k) => colourOf(x0, x1, y0 + k, y0 + k)));
+    const across = runs(Array.from({ length: W }, (_, k) => colourOf(x0 + k, x0 + k, y0, y1)));
+    const rowsGoDown = fringed ? fringeAcrossRows : down.length >= across.length;
+    const rs = rowsGoDown ? down : across;
+    const fringe = fringed
+      ? {
+          color: id(rowsGoDown ? (colourOf(L, R, T, y0 - 1) ?? colourOf(L, R, y1 + 1, B) ?? rs[0].i) : (colourOf(L, x0 - 1, T, B) ?? colourOf(x1 + 1, R, T, B) ?? rs[0].i)),
+          lengthCm: cm(Math.max(rowsGoDown ? Math.max(y0 - T, B - y1) : Math.max(x0 - L, R - x1), 1)),
+        }
+      : undefined;
+    return {
+      shape: 'rect',
+      widthCm: cm(rowsGoDown ? W : H),
+      lengthCm: cm(rowsGoDown ? H : W),
+      stripes: toStripes(rs),
+      ...(fringe ? { fringe } : {}),
+    };
+  }
+
+  // Round or oval: rings by distance from the centre, measured on the outline's ellipse.
+  const round = Math.max(W, H) / Math.min(W, H) < 1.15;
+  const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+  const BINS = 24;
+  const tally: Map<number, number>[] = Array.from({ length: BINS }, () => new Map());
+  const tallyAll: Map<number, number>[] = Array.from({ length: BINS }, () => new Map());
+  for (let y = y0; y <= y1; y++)
+    for (let x = x0; x <= x1; x++) {
+      const p = y * w + x;
+      const i = a.index[p];
+      if (i === 255) continue;
+      const rr = Math.hypot((x - cx) / (W / 2), (y - cy) / (H / 2));
+      const b = Math.min(BINS - 1, Math.floor(rr * BINS));
+      tallyAll[b].set(i, (tallyAll[b].get(i) ?? 0) + 1);
+      if (solid[p]) tally[b].set(i, (tally[b].get(i) ?? 0) + 1);
+    }
+  const best = (m: Map<number, number>) => {
+    let bi: number | undefined, most = 0;
+    for (const [i, c] of m) if (c > most) (most = c), (bi = i);
+    return bi;
+  };
+  const rings = tally.map((m, b) => {
+    const solidN = [...m.values()].reduce((s, c) => s + c, 0);
+    const allN = [...tallyAll[b].values()].reduce((s, c) => s + c, 0);
+    return best(solidN >= 0.25 * allN ? m : tallyAll[b]);
+  });
+  return {
+    shape: round ? 'round' : 'oval',
+    widthCm: round ? 12 : cm(Math.min(W, H)),
+    lengthCm: round ? 12 : cm(Math.max(W, H)),
+    stripes: toStripes(runs(rings)),
+  };
+}
+
 /**
  * First draft of the character: the parts the picture shows, in its colours; everything else plain. The body plan
  * says how to read it, in bands of the character's height (shares from the top):
@@ -135,6 +382,25 @@ function commonest(a: Analysis, from: number, to: number, skip: (number | undefi
 export function specFromAnalysis(a: Analysis, heightCm: number, name: { pt: string; en: string }, plan: BodyPlan = 'chibi_standing'): CharacterSpec {
   const id = (role: Role) => (a.roles[role] !== undefined ? a.palette[a.roles[role]!].id : undefined);
   const skin = id('skin') ?? 'skin_light';
+  if (plan === 'flat_piece' || plan === 'band') {
+    const object = objectFromAnalysis(a, plan);
+    const first = object.stripes[0]?.color ?? skin;
+    return {
+      id: `picture-${Date.now().toString(36)}`,
+      name,
+      template: plan,
+      headShape: 'round',
+      // Only the object is made; the doll's colours are kept in its colours for anything added later.
+      outfit: { skin: first, hands: first, top: first, bottom: first, legs: first, shoes: first, sleeves: 'none' },
+      face: { eyes: 'safety', eyeColor: 'black' },
+      garments: [],
+      headwear: [],
+      accessories: [],
+      details: [],
+      notCrochet: [],
+      object,
+    };
+  }
   if (plan === 'round_feet') {
     const { top: y0, bottom: y1 } = a.measures;
     const H = y1 - y0 + 1;

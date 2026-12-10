@@ -76,6 +76,7 @@ export class Renderer {
     switch (o.k) {
       case 'sc': return pt ? `${n} pb` : `sc ${n}`;
       case 'inc': return inGroup && n === 1 ? (pt ? 'aum' : 'inc') : pt ? `${n} aum` : n === 1 ? 'inc' : `inc x${n}`;
+      case 'inc3': return n === 1 ? (pt ? '3 pb no mesmo ponto' : '3 sc in the same st') : pt ? `3 pb em cada um dos próximos ${n} pontos` : `3 sc in each of the next ${n} sts`;
       case 'dec': return inGroup && n === 1 ? (pt ? 'dim' : 'dec') : pt ? `${n} dim` : n === 1 ? 'dec' : `dec x${n}`;
       case 'hdc': return pt ? `${n} mpa` : `hdc ${n}`;
       case 'dc': return pt ? `${n} pa` : `dc ${n}`;
@@ -110,7 +111,7 @@ export class Renderer {
       // A turned row run stops before the last row, which has no "ch 1, turn".
       const lastMergeable = r.turn ? p.rows.length - 2 : p.rows.length - 1;
       // Row 1 of a magic ring or a chain row carries its own wording, so it never merges.
-      const ownFirst = p.start.type === 'magic_ring' || p.start.type === 'chain_row';
+      const ownFirst = p.start.type === 'magic_ring' || p.start.type === 'chain_row' || p.start.type === 'oval_chain';
       while ((i > 0 || !ownFirst) && j + 1 <= lastMergeable && same(p.rows[j], p.rows[j + 1])) j++;
       const a = r.n;
       const b = p.rows[j].n;
@@ -118,7 +119,7 @@ export class Renderer {
       const label = pt ? (a === b ? `${a}.` : `${a}-${b}.`) : flat ? (a === b ? `Row ${a}:` : `Rows ${a}-${b}:`) : a === b ? `Rnd ${a}:` : `Rnds ${a}-${b}:`;
       let text: string;
       if (i === 0 && p.start.type === 'magic_ring' && r.ops.length === 1 && r.ops[0].k === 'sc') text = this.t({ key: 'row1_mr', p: { n: r.count } });
-      else text = (i === 0 && p.start.type === 'chain_row' ? this.t({ key: 'row1_from_2nd' }) : '') + this.ops(r.ops);
+      else text = (i === 0 && (p.start.type === 'chain_row' || p.start.type === 'oval_chain') ? this.t({ key: 'row1_from_2nd' }) : '') + this.ops(r.ops);
       if (r.loop === 'BLO') text = (pt ? 'Pela alça de trás: ' : '(BLO) ') + text;
       if (r.loop === 'FLO') text = (pt ? 'Pela alça da frente: ' : '(FLO) ') + text;
       if (flat && j < p.rows.length - 1) text += pt ? ' — 1 corr, vire' : ' — ch 1, turn';
@@ -137,6 +138,7 @@ export class Renderer {
     if (s.type === 'magic_ring' && s.keepOpen) out.push({ t: 'p', text: this.t({ key: 'start_mr_open' }) });
     if (s.type === 'chain_row') out.push({ t: 'p', text: this.t({ key: 'start_chain_row', p: { n: s.n + 1 } }) });
     if (s.type === 'chain_ring') out.push({ t: 'p', text: this.t({ key: 'start_chain_ring', p: { n: s.n } }) });
+    if (s.type === 'oval_chain') out.push({ t: 'p', text: this.t({ key: 'start_oval_chain', p: { n: s.n + 1 } }) });
     if (s.type === 'from_rail') out.push({ t: 'p', text: this.t({ key: 'start_from_rail', p: { row: s.row, prev: s.row - 1, piece: s.piece } }) });
     out.push(...this.rows(p));
     const f = p.finish;
@@ -174,7 +176,7 @@ export class Renderer {
     let mr = false;
     for (const p of r.pieces) {
       if (p.start.type === 'magic_ring') mr = true;
-      if (p.start.type === 'chain_row' || p.start.type === 'chain_ring') kinds.add('ch');
+      if (p.start.type === 'chain_row' || p.start.type === 'chain_ring' || p.start.type === 'oval_chain') kinds.add('ch');
       for (const row of p.rows) {
         walk(row.ops);
         if (row.loop === 'BLO') blo = true;
@@ -227,7 +229,7 @@ export class Renderer {
 
   cover(c: Cover, out: Output): RenderedRecipe {
     const blocks: Block[] = [{ t: 'title', text: c.name[this.lang] }];
-    const sub: Msg = c.fit === 'whole_character' ? { key: 'cover_whole', p: { h: Math.round(c.heightCm) } } : c.fit === 'my_base' ? { key: 'cover_base', p: { base: c.baseName ?? '' } } : { key: 'cover_standalone' };
+    const sub: Msg = c.object ? { key: c.object.band ? 'cover_band' : 'cover_object', p: { w: c.object.widthCm, l: c.object.lengthCm } } : c.fit === 'whole_character' ? { key: 'cover_whole', p: { h: Math.round(c.heightCm) } } : c.fit === 'my_base' ? { key: 'cover_base', p: { base: c.baseName ?? '' } } : { key: 'cover_standalone' };
     blocks.push({ t: 'subtitle', text: this.t(sub) });
     const g = c.gauge;
     const gp = { yarn: { key: `yarn_${g.yarn}` }, mm: g.hookMm, row: g.rowCm, st: g.stitchCm };

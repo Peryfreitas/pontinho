@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { analyse, specFromAnalysis } from './toSpec';
+import { analyse, isShadeOf, specFromAnalysis } from './toSpec';
 import {
   autoMask, colours, coverage, decodeMask, encodeMask, flare, frameMask, guessRoles, hairBelowNeck, hexToLab, labToHex, measure,
   paintRegion, rgbToLab, toLab, type Img,
@@ -349,5 +349,90 @@ describe('reading a picture for the other body plans', () => {
     near(a, ch.outfit.bottom, K.tail);
     near(a, ch.outfit.shoes, K.fin);
     near(a, ch.hair!.color, C.hair);
+  });
+  const read = (img: Img, plan: 'flat_piece' | 'band') => {
+    const lab = toLab(img);
+    const a = analyse(img, lab, autoMask(img, lab).mask, {})!;
+    return { a, o: specFromAnalysis(a, 25, { pt: 'T', en: 'T' }, plan).object! };
+  };
+
+  it('reads a round coaster: rings from the centre out, petals and all', () => {
+    const K = { mid: [235, 190, 40], ring: [230, 120, 40], petals: [40, 150, 150] } as const;
+    const img = draw(300, 300, (x, y) => {
+      const r = Math.hypot(x - 150, y - 150);
+      const t = Math.atan2(y - 150, x - 150);
+      if (r <= 40) return K.mid;
+      if (r <= 85) return K.ring;
+      if (r <= 110 + 25 * Math.cos(8 * t)) return K.petals;
+      return null;
+    });
+    const { a, o } = read(img, 'flat_piece');
+    expect(o.shape).toBe('round');
+    expect(o.stripes).toHaveLength(3);
+    near(a, o.stripes[0].color, K.mid);
+    near(a, o.stripes[1].color, K.ring);
+    near(a, o.stripes[2].color, K.petals);
+    expect(o.stripes[2].share).toBeGreaterThan(o.stripes[0].share);
+  });
+
+  it('reads an oval mat with an edge in another colour', () => {
+    const K = { mat: [120, 90, 170], edge: [245, 225, 120] } as const;
+    const img = draw(320, 220, (x, y) => {
+      const r = Math.hypot((x - 160) / 140, (y - 110) / 85);
+      return r <= 0.88 ? K.mat : r <= 1 ? K.edge : null;
+    });
+    const { a, o } = read(img, 'flat_piece');
+    expect(o.shape).toBe('oval');
+    expect(o.lengthCm).toBe(30);
+    expect(Math.abs(o.widthCm - 18.2)).toBeLessThanOrEqual(0.5);
+    expect(o.stripes.map((s) => s.color)).toHaveLength(2);
+    near(a, o.stripes[1].color, K.edge);
+  });
+
+  it('reads a striped rug with fringe: a rectangle, its stripes along the rows, the fringe left out of its size', () => {
+    const K = { rug: [235, 220, 190], stripe: [190, 40, 50] } as const;
+    const img = draw(260, 320, (x, y) => {
+      if (x < 30 || x >= 230) return null;
+      if (y >= 30 && y < 290) return (y >= 90 && y < 110) || (y >= 210 && y < 230) ? K.stripe : K.rug;
+      if ((y >= 10 && y < 30) || (y >= 290 && y < 310)) return (x - 30) % 8 < 3 ? K.rug : null;
+      return null;
+    });
+    const { a, o } = read(img, 'flat_piece');
+    expect(o.shape).toBe('rect');
+    expect(o.lengthCm).toBe(30);
+    expect(o.widthCm).toBeCloseTo(23, 0);
+    expect(o.fringe).toBeDefined();
+    expect(o.fringe!.lengthCm).toBeGreaterThanOrEqual(2);
+    expect(o.stripes).toHaveLength(5);
+    near(a, o.stripes[0].color, K.rug);
+    near(a, o.stripes[1].color, K.stripe);
+  });
+
+  it('takes a stripe’s shaded side for the same colour, but not a grey on white or a different colour', () => {
+    expect(isShadeOf([60, 2, 38], [80, 2, 48])).toBe(true); // tan under yellow
+    expect(isShadeOf([42, -25, -1], [58, -35, -1])).toBe(true); // dark teal under teal
+    expect(isShadeOf([71, 0, 0], [96, 0, 0])).toBe(false); // grey on white
+    expect(isShadeOf([45, 53, 39], [91, -1, 11])).toBe(false); // red on cream
+    expect(isShadeOf([80, 2, 48], [60, 2, 38])).toBe(false); // lighter, not a shade
+  });
+
+  it('reads a mug sleeve: open for the handle, the mug’s own colour left out, matching rims as its edge', () => {
+    const K = { mug: [250, 250, 250], sleeve: [40, 140, 150], rim: [235, 190, 40] } as const;
+    const bg: RGB = [180, 150, 120];
+    const img = draw(300, 260, (x, y) => {
+      const body = x >= 60 && x < 220 && y >= 20 && y < 240;
+      if (body) return y >= 80 && y < 200 ? (y < 92 || y >= 188 ? K.rim : K.sleeve) : K.mug;
+      const handle = Math.hypot((x - 220) / 45, (y - 130) / 60);
+      if (x >= 220 && handle <= 1 && handle >= 0.6) return K.mug;
+      return bg;
+    });
+    const { a, o } = read(img, 'band');
+    expect(o.opening).toBe('handle');
+    expect(o.stripes).toHaveLength(1);
+    near(a, o.stripes[0].color, K.sleeve);
+    near(a, o.edge!, K.rim);
+    // 120 px of band on a 160 px wide mug: 8 cm across, 6 cm tall.
+    expect(o.lengthCm).toBe(6);
+    expect(o.topCm).toBeUndefined();
   });
 });

@@ -11,6 +11,9 @@ export function startCount(s: Start): number {
     case 'chain_row':
     case 'from_rail':
       return s.n;
+    case 'oval_chain':
+      // Both sides of the chain, its two end chains worked once each.
+      return 2 * s.n - 2;
     case 'legs_join':
       return 2 * s.legSts + 2 * s.bridge;
   }

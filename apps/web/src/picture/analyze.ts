@@ -800,7 +800,7 @@ export function solidPixels(index: Uint8Array, w: number, h: number): Uint8Array
  * Most common colour index inside a box (character pixels only), optionally skipping some colours. Counts solid pixels
  * when the box has enough of them (see solidPixels); share is of the pixels counted.
  */
-function dominant(index: Uint8Array, w: number, h: number, x0: number, x1: number, y0: number, y1: number, skip: number[] = [], solid?: Uint8Array): { i: number; share: number } | undefined {
+export function dominant(index: Uint8Array, w: number, h: number, x0: number, x1: number, y0: number, y1: number, skip: number[] = [], solid?: Uint8Array): { i: number; share: number } | undefined {
   const tally = (onlySolid: boolean) => {
     const t = new Map<number, number>();
     let total = 0;

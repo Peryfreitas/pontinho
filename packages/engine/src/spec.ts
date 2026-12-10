@@ -141,10 +141,40 @@ export interface ExtraSpec {
  * - round_feet: one ball for head and body, with feet and little arms (a round king, a chick, a blob monster);
  * - four_legs: a head on a lying body with four legs (a cat, a horse, a dragon);
  * - half_horse: the doll's head, torso and arms on a horse's body with four legs (a centaur);
- * - half_fish: the doll's head, torso and arms on a fish tail with a fin (a mermaid).
+ * - half_fish: the doll's head, torso and arms on a fish tail with a fin (a mermaid);
+ * - flat_piece: not a character: a flat round, oval or rectangular piece (a coaster, a mat, a rug);
+ * - band: not a character: a band that wraps an object (a mug sleeve, a cup cozy).
  */
-export type BodyPlan = 'chibi_standing' | 'round_feet' | 'four_legs' | 'half_horse' | 'half_fish';
-export const BODY_PLANS: BodyPlan[] = ['chibi_standing', 'round_feet', 'four_legs', 'half_horse', 'half_fish'];
+export type BodyPlan = 'chibi_standing' | 'round_feet' | 'four_legs' | 'half_horse' | 'half_fish' | 'flat_piece' | 'band';
+export const BODY_PLANS: BodyPlan[] = ['chibi_standing', 'round_feet', 'four_legs', 'half_horse', 'half_fish', 'flat_piece', 'band'];
+/** The body plans that are objects, not characters: sized by their own measurements, with no face, hair or clothes. */
+export const OBJECT_PLANS: BodyPlan[] = ['flat_piece', 'band'];
+
+/** One colour band of an object, with its width relative to the others. */
+export interface Stripe {
+  color: string;
+  share: number;
+}
+
+/** What a flat piece or a band is like. Sizes are the finished piece's, in cm. */
+export interface ObjectSpec {
+  /** Flat piece: round (rounds from the centre), oval (rounds around a chain) or rectangle (rows). Band: not used. */
+  shape: 'round' | 'oval' | 'rect';
+  /** Flat piece: width (a round piece's diameter; a rectangle's starting chain) · band: the object's diameter at the bottom. */
+  widthCm: number;
+  /** Flat piece: length (an oval's long side; a rectangle's rows) · band: its height. */
+  lengthCm: number;
+  /** Band: the object's diameter at the top, when it widens or narrows (a paper cup). */
+  topCm?: number;
+  /** Colour bands: from the centre out (round, oval), along the rows (rectangle), from the bottom up (band). */
+  stripes: Stripe[];
+  /** A last round in another colour; around a rectangle, a round all along its edges; on a band, both rims. */
+  edge?: string;
+  /** Rectangle: fringe at both ends, knotted into the stitches. */
+  fringe?: { color: string; lengthCm: number };
+  /** Band: a closed ring, or open where a mug's handle passes and closed with a buttoned tab. */
+  opening?: 'closed' | 'handle';
+}
 
 export interface CharacterSpec {
   id: string;
@@ -164,6 +194,8 @@ export interface CharacterSpec {
   extras?: ExtraSpec[];
   /** Parts she makes another way (clay, beads, wood…): listed, never crocheted. */
   notCrochet: Localized[];
+  /** Flat pieces and bands: their shape, size and colours. */
+  object?: ObjectSpec;
 }
 
 export type BodyPartKind = 'head' | 'hair' | 'body' | 'arms' | 'legs';

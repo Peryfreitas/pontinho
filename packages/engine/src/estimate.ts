@@ -24,7 +24,7 @@ export function pieceVolumeCm3(p: Piece, g: Gauge): number {
 }
 
 /** Yarn used by each kind of stitch, relative to one single crochet. */
-const WEIGHT: Record<StitchKind, number> = { sc: 1, inc: 2, dec: 1.2, hdc: 1.3, dc: 1.6, slst: 0.6, loop: 1.8, ch: 0.4, skip: 0 };
+const WEIGHT: Record<StitchKind, number> = { sc: 1, inc: 2, inc3: 3, dec: 1.2, hdc: 1.3, dc: 1.6, slst: 0.6, loop: 1.8, ch: 0.4, skip: 0 };
 /** Single crochets per minute for an experienced amigurumi maker. */
 const PACE = 12;
 const MARGIN = 1.15;
@@ -45,7 +45,7 @@ export function estimate(d: RecipeDraft, dollGauge: Gauge): { materials: Materia
   let minutes = 0;
   for (const p of d.pieces) {
     let pieceSts = 0;
-    if (p.start.type === 'chain_row' || p.start.type === 'chain_ring') {
+    if (p.start.type === 'chain_row' || p.start.type === 'chain_ring' || p.start.type === 'oval_chain') {
       pieceSts += p.start.n * WEIGHT.ch;
       add(p.rows[0].color, p.start.n * WEIGHT.ch * perSt * p.quantity);
     }

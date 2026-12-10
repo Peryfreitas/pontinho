@@ -6,7 +6,7 @@ import type { Op, StitchKind, StitchOp } from './types';
 
 const PER: Record<StitchKind, readonly [use: number, make: number]> = {
   sc: [1, 1], hdc: [1, 1], dc: [1, 1], slst: [1, 1], loop: [1, 1],
-  inc: [1, 2], dec: [2, 1], ch: [0, 1], skip: [1, 0],
+  inc: [1, 2], inc3: [1, 3], dec: [2, 1], ch: [0, 1], skip: [1, 0],
 };
 
 export function measure(ops: readonly Op[]): { use: number; make: number } {

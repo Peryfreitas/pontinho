@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   FOOTBALL_PLAYER,
   FOREST_GIRL,
+  OBJECT_PLANS,
   PALETTE,
   Renderer,
   SAMPLE_BASE,
@@ -116,6 +117,8 @@ const PART_NAMES: Partial<Record<BodyPlan, Partial<Record<(typeof BODY_PARTS)[nu
   four_legs: { legs: 'paws' },
   half_horse: { body: 'torso', legs: 'horseHalf' },
   half_fish: { body: 'torso', legs: 'fishTail' },
+  flat_piece: { body: 'objectPiece' },
+  band: { body: 'objectBand' },
 };
 
 export default function App() {
@@ -177,10 +180,13 @@ export default function App() {
     () => ({ mode, heightCm, yarn, hookMm, stitch, proportions, ...(mine ?? {}) }),
     [mode, heightCm, yarn, hookMm, stitch, proportions, mine],
   );
+  const isObject = OBJECT_PLANS.includes(character.template);
   const fit: Fit = useMemo(() => {
     const gauge = { yarn, hookMm, stitch, rowCm: mine?.rowCm, stitchCm: mine?.stitchCm };
+    // An object has its own measurements: only the yarn, hook and stitch apply.
+    if (isObject) return { mode: 'standalone', gauge };
     return mode === 'my_base' ? { mode, base: { ...SAMPLE_BASE, stitch } } : { mode, heightCm, gauge };
-  }, [mode, heightCm, yarn, hookMm, stitch, mine]);
+  }, [mode, heightCm, yarn, hookMm, stitch, mine, isObject]);
 
   const input: ProjectInput = useMemo(() => ({ character, palette, selection: requests(selection), settings }), [character, palette, selection, settings]);
   const sig = useMemo(() => hash(JSON.stringify(input)), [input]);
@@ -354,10 +360,11 @@ export default function App() {
 
   const itemGroups: { title: UIKey; kind: string; items: { id: string; label: string }[] }[] = [
     // A round body has no garment pieces (its top is a colour of the ball).
+    // An object has no clothes, headwear, accessories or details: only extra parts.
     { title: 'garments', kind: 'garment', items: character.template === 'chibi_standing' ? character.garments.map((g) => ({ id: g.id, label: itemLabel(g.type) })) : [] },
-    { title: 'headwear', kind: 'headwear', items: character.headwear.map((h) => ({ id: h.id, label: itemLabel(h.type) })) },
-    { title: 'accessories', kind: 'accessory', items: character.accessories.map((a) => ({ id: a.id, label: itemLabel(a.type) })) },
-    { title: 'details', kind: 'detail', items: character.details.map((d) => ({ id: d.id, label: r.t({ key: 'recipe_number', p: { v: d.value } }) })) },
+    { title: 'headwear', kind: 'headwear', items: isObject ? [] : character.headwear.map((h) => ({ id: h.id, label: itemLabel(h.type) })) },
+    { title: 'accessories', kind: 'accessory', items: isObject ? [] : character.accessories.map((a) => ({ id: a.id, label: itemLabel(a.type) })) },
+    { title: 'details', kind: 'detail', items: isObject ? [] : character.details.map((d) => ({ id: d.id, label: r.t({ key: 'recipe_number', p: { v: d.value } }) })) },
     { title: 'extras', kind: 'extra', items: (character.extras ?? []).map((x) => ({ id: x.id, label: x.name?.trim() || itemLabel(`x_${x.kind}`) })) },
   ];
 
@@ -434,13 +441,13 @@ export default function App() {
             <label className={`check big${entire ? ' on' : ''}`}>
               <input type="checkbox" checked={entire} onChange={() => toggle('entire')} />
               <span>
-                <strong>{t('entire')}</strong>
-                <small>{t('entireHint')}</small>
+                <strong>{t(isObject ? 'entireObject' : 'entire')}</strong>
+                <small>{t(isObject ? 'entireObjectHint' : 'entireHint')}</small>
               </span>
             </label>
             <div className={`choices${entire ? ' muted' : ''}`}>
               <div className="chips">
-                {BODY_PARTS.filter((p) => (p !== 'hair' || character.hair) && (p !== 'body' || character.template !== 'round_feet') && (p !== 'arms' || character.template !== 'four_legs')).map((p) => (
+                {BODY_PARTS.filter((p) => (isObject ? p === 'body' : (p !== 'hair' || character.hair) && (p !== 'body' || character.template !== 'round_feet') && (p !== 'arms' || character.template !== 'four_legs'))).map((p) => (
                   <label key={p} className={`chip${!entire && selection.includes(p) ? ' on' : ''}`}>
                     <input type="checkbox" disabled={entire} checked={!entire && selection.includes(p)} onChange={() => toggle(p)} />
                     {/* Each body plan names its parts: a round body's head is the whole ball, a mermaid's legs are a tail… */}
@@ -472,7 +479,8 @@ export default function App() {
 
           <section className="card">
             <h2><span className="step">3</span>{t('step3')}</h2>
-            {(
+            {isObject && <p className="hint">{t('sizeInEditor')}</p>}
+            {!isObject && (
               [
                 ['whole_character', 'fitWhole', 'fitWholeHint'],
                 ['my_base', 'fitBase', 'fitBaseHint'],
@@ -488,8 +496,9 @@ export default function App() {
               </label>
             ))}
             <div className="fields">
-              {mode !== 'my_base' && (
+              {(mode !== 'my_base' || isObject) && (
                 <>
+                  {!isObject && (<>
                   <div className="field">
                     <span id="prop-label">{t('proportions')}</span>
                     <div className="seg" role="group" aria-labelledby="prop-label">
@@ -505,6 +514,7 @@ export default function App() {
                     <span>{t('height')}: <output>{heightCm} cm</output></span>
                     <input type="range" min={12} max={45} step={1} value={heightCm} onChange={(e) => setHeight(Number(e.target.value))} />
                   </label>
+                  </>)}
                   <label>
                     <span>{t('yarn')}</span>
                     <select value={yarn} onChange={(e) => setYarn(e.target.value as YarnClass)}>
@@ -532,7 +542,7 @@ export default function App() {
                 </select>
                 <small className="hint">{t(`stitchHint_${stitch}`)}</small>
               </label>
-              {mode !== 'my_base' && (
+              {(mode !== 'my_base' || isObject) && (
                 <details className="measure" open={!!mine}>
                   <summary>{t('measureSample')}</summary>
                   {mine ? (
