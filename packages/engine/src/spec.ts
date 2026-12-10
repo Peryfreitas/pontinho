@@ -135,10 +135,18 @@ export interface ExtraSpec {
   at: ExtraAt;
 }
 
+/**
+ * What she is making (roadmap item 5): the body plan sets which base pieces there are and how they go together.
+ * - chibi_standing: her standing doll (head, body, arms, legs);
+ * - round_feet: one ball for head and body, with feet and little arms (a round king, a chick, a blob monster).
+ */
+export type BodyPlan = 'chibi_standing' | 'round_feet';
+export const BODY_PLANS: BodyPlan[] = ['chibi_standing', 'round_feet'];
+
 export interface CharacterSpec {
   id: string;
   name: Localized;
-  template: 'chibi_standing';
+  template: BodyPlan;
   /** Chibi (big head, her style; default) or classic doll proportions (fitted to free patterns). */
   proportions?: 'chibi' | 'classic';
   headShape: 'round' | 'wide_oval';

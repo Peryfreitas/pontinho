@@ -176,7 +176,8 @@ export function hairRecipe(c: Ctx): RecipeDraft | null {
     placements.push({ what: m('what_moustache'), onto: 'head', rows: [Math.min(e2 + 3, d.rows), Math.min(e2 + 3, d.rows)], how: m('how_moustache') });
   }
   if (hair.facial?.beard) {
-    const jaw = Math.min(d.rows - 1, nape);
+    // On a round body (one ball) the jaw is just under the mouth, not at the bottom of the ball.
+    const jaw = Math.min(d.rows - 1, c.ch.template === 'round_feet' ? e2 + 6 : nape);
     notes.push(m('beard_lines', { a: jaw, b: jaw + 1, color: hair.facial.color }));
     placements.push({ what: m('what_beard'), onto: 'head', rows: [jaw, jaw + 1], how: m('how_beard') });
     extraYarnCm[hair.facial.color] = (extraYarnCm[hair.facial.color] ?? 0) + Math.round(d.max * g.stitchCm * 2.5);

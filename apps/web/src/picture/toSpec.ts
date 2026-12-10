@@ -1,5 +1,5 @@
 /** From the picture's analysis to a first character description, which she then checks and edits. */
-import type { CharacterSpec, GarmentSpec, PaletteColor } from '@pontinho/engine';
+import type { BodyPlan, CharacterSpec, GarmentSpec, PaletteColor } from '@pontinho/engine';
 import { bodyWidthByColour, colours, faceEnd, flare, guessRoles, hairBelowNeck, measure, shapeClues, suggestProportions, type Img, type Mask, type Measures, type Role, type Swatch } from './analyze';
 import { picturePalette } from './colorNames';
 
@@ -25,8 +25,10 @@ export type PictureWarning = { code: 'not_standing_doll' | 'touches_edge' | 'two
 export interface Analysis {
   measures: Measures;
   swatches: Swatch[];
-  /** Colour index per pixel (255 = background). */
+  /** Colour index per pixel (255 = background), row by row. */
   index: Uint8Array;
+  /** The picture's width (the index's row length). */
+  width: number;
   roles: Partial<Record<Role, number>>;
   /** Hair below the neck, share of the character's height. */
   hairShare: number;
@@ -78,6 +80,7 @@ export function analyse(img: Img, lab: Float32Array, mask: Mask, guides: SavedPi
   if (clues.parts >= 2) warnings.push({ code: 'two_characters' });
   if (clues.small) warnings.push({ code: 'small' });
   return {
+    width: w,
     measures,
     swatches,
     index,
@@ -91,10 +94,51 @@ export function analyse(img: Img, lab: Float32Array, mask: Mask, guides: SavedPi
 
 const half = (x: number) => Math.round(x * 2) / 2;
 
-/** First draft of the character: the parts the picture shows, in its colours; everything else plain. */
-export function specFromAnalysis(a: Analysis, heightCm: number, name: { pt: string; en: string }): CharacterSpec {
+/** The commonest colour (palette index) in a band of rows of the character, leaving some colours out. */
+function commonest(a: Analysis, from: number, to: number, skip: (number | undefined)[] = []): number | undefined {
+  const n = new Map<number, number>();
+  const w = a.width;
+  for (let y = Math.max(0, Math.round(from)); y <= Math.round(to); y++)
+    for (let x = 0; x < w; x++) {
+      const i = a.index[y * w + x];
+      if (i !== undefined && i !== 255 && !skip.includes(i)) n.set(i, (n.get(i) ?? 0) + 1);
+    }
+  let best: number | undefined, most = 0;
+  for (const [i, c] of n) if (c > most) (most = c), (best = i);
+  return best;
+}
+
+/**
+ * First draft of the character: the parts the picture shows, in its colours; everything else plain. The body plan
+ * says how to read it: a round body's face is its top, its coat the lower half of the ball and its feet the bottom.
+ */
+export function specFromAnalysis(a: Analysis, heightCm: number, name: { pt: string; en: string }, plan: BodyPlan = 'chibi_standing'): CharacterSpec {
   const id = (role: Role) => (a.roles[role] !== undefined ? a.palette[a.roles[role]!].id : undefined);
   const skin = id('skin') ?? 'skin_light';
+  if (plan === 'round_feet') {
+    const { top: y0, bottom: y1 } = a.measures;
+    const H = y1 - y0 + 1;
+    const skinAt = a.roles.skin, hairAt = a.roles.hair;
+    const coat = commonest(a, y0 + 0.55 * H, y1 - 0.14 * H, [skinAt, hairAt]);
+    const feet = commonest(a, y1 - 0.06 * H, y1, [skinAt]);
+    const top = coat !== undefined ? a.palette[coat].id : skin;
+    const shoes = feet !== undefined ? a.palette[feet].id : top;
+    const hair = id('hair');
+    return {
+      id: `picture-${Date.now().toString(36)}`,
+      name,
+      template: plan,
+      headShape: a.measures.headShape,
+      outfit: { skin, hands: skin, top, bottom: top, legs: shoes, shoes, sleeves: 'none' },
+      face: { eyes: 'safety', eyeColor: 'black' },
+      hair: hair ? { color: hair, technique: 'cap', texture: 'smooth', lengthCm: 0 } : undefined,
+      garments: [],
+      headwear: [],
+      accessories: [],
+      details: [],
+      notCrochet: [],
+    };
+  }
   const top = id('top') ?? 'white';
   const bottom = id('bottom') ?? top;
   const legs = id('legs') ?? bottom;

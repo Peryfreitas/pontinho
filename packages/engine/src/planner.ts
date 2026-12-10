@@ -8,7 +8,7 @@
 import type { Dims, Localized, Materials, Msg, PaletteColor, Recipe } from './types';
 import type { Fit, Project } from './spec';
 import { DEFAULT_GAUGE, gaugeForHook, makeGauge } from './gauge';
-import { dimsFromBase, dimsFromRatios, dimsFromTemplate } from './dims';
+import { dimsForRound, dimsFromBase, dimsFromRatios, dimsFromTemplate } from './dims';
 import { CLASSIC } from './calibration';
 import { m } from './build';
 import { type Ctx, type RecipeDraft, bodyLayout, draft } from './parts/ctx';
@@ -16,6 +16,7 @@ import { headRecipe, hairRecipe } from './parts/head';
 import { armLayout, armsRecipe, bodyRecipe, colourPlanRecipe, legLayout, legsRecipe } from './parts/body';
 import { accessoryRecipe, detailRecipe, garmentRecipe, headwearRecipe } from './parts/items';
 import { extraRecipe } from './parts/extras';
+import { ballRecipe, feetRecipe, littleArmsRecipe, ontoBall, roundAssembly } from './parts/plans';
 import { estimate } from './estimate';
 import { type Issue, validateProject } from './validate';
 import { classicCounts } from './geometry';
@@ -42,6 +43,13 @@ export interface Output {
 
 function resolveDims(p: Project): Dims {
   const f = p.fit;
+  if (p.character.template === 'round_feet') {
+    // Her base is a standing doll: a round body only takes its height and gauge.
+    const base = f.mode === 'my_base' ? dimsFromBase(f.base) : null;
+    const g = base?.gauge ?? makeGauge((f.mode !== 'my_base' && f.gauge) || DEFAULT_GAUGE);
+    const heightCm = base?.heightCm ?? (f.mode === 'whole_character' ? f.heightCm : (f.mode === 'standalone' && f.heightCm) || 20);
+    return dimsForRound(heightCm, g, p.character.headShape);
+  }
   if (f.mode === 'my_base') return dimsFromBase(f.base);
   // A calibration under study (training scripts) or the classic-doll proportions use the ratio template.
   const cal = p.options?.calibration ?? (p.character.proportions === 'classic' ? CLASSIC : undefined);
@@ -64,6 +72,7 @@ function expand(p: Project): Selection {
     switch (r.kind) {
       case 'entire':
         s.entire = s.head = s.body = s.arms = s.legs = true;
+        if (ch.template === 'round_feet') s.body = false; // the ball is head and body
         s.hair = !!ch.hair;
         all(ch.garments, s.garments);
         all(ch.headwear, s.headwear);
@@ -105,7 +114,10 @@ export function generate(p: Project): Output {
   const dims = resolveDims(p);
   const s = expand(p);
   const ch = p.character;
-  const mode = p.fit.mode;
+  const round = ch.template === 'round_feet';
+  if (round) s.body = false;
+  // A round body is never fitted to her doll base: its pieces are all made here and sewn together.
+  const mode = round && p.fit.mode === 'my_base' ? 'whole_character' : p.fit.mode;
   const topSpec = ch.garments.find((g) => g.type === 'top');
   const c: Ctx = {
     dims,
@@ -115,23 +127,32 @@ export function generate(p: Project): Output {
     legsJoined: mode === 'my_base' ? dims.leg.join === 'joined' : mode === 'whole_character' && s.body && s.legs,
     armsJoined: mode === 'my_base' ? dims.arm.attach === 'joined' : mode === 'whole_character' && s.body && s.arms,
     headSocket: mode === 'my_base' ? dims.head.neck > 0 : mode === 'whole_character' && s.head && s.body,
-    integratedTop: topSpec?.integrated !== false && (s.body || mode === 'my_base'),
+    integratedTop: round ? !!topSpec : topSpec?.integrated !== false && (s.body || mode === 'my_base'),
     hasHairCap: ch.hair?.technique === 'cap' || ch.hair?.technique === 'loop_fur',
     forBaby: !!p.options?.forBaby,
     garmentGauge: gaugeForHook(dims.gauge, dims.gauge.hookMm + 0.75),
   };
 
+  if (round) c.legsJoined = c.armsJoined = c.headSocket = false;
+
   const drafts: RecipeDraft[] = [];
-  if (s.legs) drafts.push(legsRecipe(c));
-  if (s.arms) drafts.push(armsRecipe(c));
-  if (s.body) drafts.push(bodyRecipe(c));
-  if (mode === 'my_base' && !s.body && (s.entire || s.garments.size > 0 || s.details.size > 0)) drafts.push(colourPlanRecipe(c));
-  if (s.head) drafts.push(headRecipe(c));
+  if (round) {
+    if (s.legs) drafts.push(feetRecipe(c));
+    if (s.arms) drafts.push(littleArmsRecipe(c));
+    if (s.head) drafts.push(ballRecipe(c));
+  } else {
+    if (s.legs) drafts.push(legsRecipe(c));
+    if (s.arms) drafts.push(armsRecipe(c));
+    if (s.body) drafts.push(bodyRecipe(c));
+    if (mode === 'my_base' && !s.body && (s.entire || s.garments.size > 0 || s.details.size > 0)) drafts.push(colourPlanRecipe(c));
+    if (s.head) drafts.push(headRecipe(c));
+  }
   if (s.hair) {
     const h = hairRecipe(c);
     if (h) drafts.push(h);
   }
-  for (const gs of ch.garments) if (s.garments.has(gs.id)) {
+  // A round body has no garment pieces yet: its top is the colour of the ball's lower half.
+  for (const gs of round ? [] : ch.garments) if (s.garments.has(gs.id)) {
     const r = garmentRecipe(c, gs);
     if (r) drafts.push(r);
   }
@@ -139,8 +160,13 @@ export function generate(p: Project): Output {
   for (const as of ch.accessories) if (s.accessories.has(as.id)) drafts.push(accessoryRecipe(c, as));
   for (const xs of ch.extras ?? []) if (s.extras.has(xs.id)) drafts.push(extraRecipe(c, xs));
   for (const ds of ch.details) if (s.details.has(ds.id)) drafts.push(detailRecipe(c, ds));
+  if (round)
+    for (const d of drafts) {
+      d.placements = d.placements.map((pl) => ontoBall(c, pl));
+      d.connects = d.connects.map((x) => (['piece_head', 'piece_body', 'piece_top'].includes((x.p?.piece as { key?: string } | undefined)?.key ?? '') ? { ...x, p: { ...x.p, piece: m('piece_round_body') } } : x));
+    }
   const crocheted = drafts.filter((d) => d.kind !== 'colour_plan');
-  if (s.entire || crocheted.length > 1) drafts.push(assemblyRecipe(c, s, drafts));
+  if (s.entire || crocheted.length > 1) drafts.push(round ? roundAssembly(c, drafts, s) : assemblyRecipe(c, s, drafts));
 
   // Reference rows for parts not generated in this run (her base, or parts of the project made separately).
   const L = bodyLayout(c, ch.garments.some((g) => g.type === 'skirt'));
@@ -150,6 +176,7 @@ export function generate(p: Project): Output {
       body: L.counts,
       leg: legLayout(c).counts,
       arm: armLayout(c).counts,
+      ...(round ? { round_body: classicCounts(dims.head.max, dims.head.plainRows, 6), foot: legLayout(c).counts } : {}),
     },
   };
   const pieces = drafts.flatMap((d) => d.pieces);

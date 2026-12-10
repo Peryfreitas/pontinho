@@ -99,7 +99,7 @@ export function PictureEditor({ lang, t, itemLabel, heightCm, file, initial, onC
 
   useEffect(() => {
     if (!follow || !analysis) return;
-    const character = specFromAnalysis(analysis, heightCm, name);
+    const character = specFromAnalysis(analysis, heightCm, name, draft?.character.template);
     setDraft({ character: { ...character, id: draft?.character.id ?? character.id }, palette: [...analysis.palette, ...PALETTE] });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [analysis, follow, heightCm]);
@@ -331,7 +331,7 @@ export function PictureEditor({ lang, t, itemLabel, heightCm, file, initial, onC
           {step === 1 && pic && m && draft && (
             <div className="tools">
               <p className="hint">{t('measureHint')}</p>
-              {warned('not_standing_doll') && <p className="callout warn">{t('warnNotDoll')}</p>}
+              {warned('not_standing_doll') && draft.character.template === 'chibi_standing' && <p className="callout warn">{t('warnNotDoll')}</p>}
               {!m.neckFound && guides.neck === undefined && <p className="callout warn">{t('neckGuess')}</p>}
               <label className="frow num">
                 <span className="cpick-label">{t('headEnd')}</span>
@@ -392,6 +392,11 @@ export function PictureEditor({ lang, t, itemLabel, heightCm, file, initial, onC
                 itemLabel={itemLabel}
                 heightCm={heightCm}
                 onChange={(character) => {
+                  // A new body plan reads the picture again (until she has changed anything else).
+                  if (character.template !== draft.character.template && follow && analysis) {
+                    const read = specFromAnalysis(analysis, heightCm, name, character.template);
+                    return setDraft({ ...draft, character: { ...read, id: draft.character.id } });
+                  }
                   setFollow(false);
                   setDraft({ ...draft, character });
                 }}

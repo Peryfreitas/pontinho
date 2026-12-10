@@ -221,6 +221,22 @@ export const MESSAGES: Record<string, Entry> = {
   connect_head_sewn: e(() => 'Costurada no topo do corpo.', () => 'Sewn onto the top of the body.'),
   connect_standalone: e(() => 'Peça avulsa: fecha sozinha, não depende de outras peças.', () => 'Standalone: closes by itself and needs no other piece.'),
 
+  // ── Round body with feet (one ball for head and body) ─────────────────────────────────────────
+  recipe_round_body: e(() => 'Corpo redondo (cabeça e corpo numa bola só)', () => 'Round body (head and body in one ball)'),
+  piece_round_body: e(() => 'Bola do corpo', () => 'Body ball'),
+  round_body_start: e(
+    () => 'Comece pelo topo. O início da carreira (marcador) fica nas costas: o rosto é o lado oposto ao marcador.',
+    () => 'Start at the top. The start of the round (marker) is at the back: the face is opposite the marker.',
+  ),
+  connect_round_body: e(() => 'Fecha sozinha; os pés e os braços são costurados nela depois.', () => 'Closes by itself; the feet and arms are sewn onto it afterwards.'),
+  recipe_feet: e(() => 'Pés', () => 'Feet'),
+  piece_foot: e(() => 'Pé', () => 'Foot'),
+  what_feet: e(() => 'Pés', () => 'Feet'),
+  how_feet: e(() => 'embaixo da bola, lado a lado e um pouco para a frente', () => 'under the ball, side by side and a little to the front'),
+  connect_feet: e(() => 'Costurados embaixo da bola.', () => 'Sewn under the ball.'),
+  how_round_arms: e(() => 'um de cada lado da bola, logo abaixo do rosto', () => 'one on each side of the ball, just below the face'),
+  connect_round_arms: e(() => 'Costurados dos lados da bola.', () => 'Sewn onto the sides of the ball.'),
+
   // ── Hair and beard ─────────────────────────────────────────────────────────────────────────
   ridged_texture: e(
     () => 'A partir da carreira 3, trabalhe sempre pela alça de trás: isso cria as listras do cabelo.',
@@ -566,6 +582,11 @@ export const MESSAGES: Record<string, Entry> = {
     () => 'Stuff the body firmly, push the neck into the head’s opening and sew all around, topping up the stuffing.',
   ),
   asm_head_sew: e(() => 'Costure a cabeça no topo do corpo.', () => 'Sew the head onto the top of the body.'),
+  asm_round_feet: e(
+    () => 'Costure os pés embaixo da bola, lado a lado e um pouco para a frente. Antes de fechar a costura, veja se ela fica em pé sem tombar; mude os pés de lugar se precisar.',
+    () => 'Sew the feet under the ball, side by side and a little to the front. Before finishing the seam, check that it stands without tipping over; move the feet if needed.',
+  ),
+  asm_round_arms: e(() => 'Costure os braços dos lados da bola, logo abaixo do rosto.', () => 'Sew the arms onto the sides of the ball, just below the face.'),
   asm_hair: e(() => 'Coloque o cabelo depois do rosto pronto.', () => 'Add the hair once the face is finished.'),
   asm_items: e(() => 'Depois, roupas, acessórios e detalhes, nas posições abaixo.', () => 'Then the clothes, accessories and details, at the positions below.'),
   asm_extras: e(

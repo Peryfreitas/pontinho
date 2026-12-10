@@ -90,6 +90,43 @@ export function dimsFromTemplate(heightCm: number, gauge: Gauge, headShape: 'rou
   };
 }
 
+/** A round body with feet: the ball's share of the height (the feet show below it) and where its face sits. */
+export const ROUND_FEET = { ballShare: 0.88, wideOvalAspect: 1.15, eyeLineFromTop: 0.42, footShare: 0.16, armShare: 0.12, armLength: 0.24 };
+
+/**
+ * Round body with feet: one closed ball for head and body (its face a little above the middle), two short feet
+ * sewn under it and two little arms on its sides. The doll's body numbers are kept for reference only.
+ */
+export function dimsForRound(heightCm: number, gauge: Gauge, shape: 'round' | 'wide_oval'): Dims {
+  const P = ROUND_FEET;
+  const g = gauge;
+  const doll = dimsFromTemplate(heightCm, g, shape);
+  const hBall = P.ballShare * heightCm;
+  const wBall = shape === 'wide_oval' ? P.wideOvalAspect * hBall : hBall;
+  const max = Math.max(30, round6((Math.PI * wBall) / g.stitchCm));
+  const arcRows = Math.round(halfPerimeter(wBall / 2, hBall / 2) / g.rowCm);
+  const hr = headRows(max, 6, arcRows);
+  const e = clamp(Math.round(hr.rows * P.eyeLineFromTop), hr.incRows + 1, hr.incRows + hr.plainRows - 1);
+  // Feet: an oval toe as wide as a sixth of the ball, one round of ankle; little arms a quarter of the ball long.
+  const legSts = Math.max(6, roundEven(P.footShare * max * 0.6));
+  const foot = round6(Math.max(P.footShare * max, legSts + 6));
+  const armSts = Math.max(6, roundEven(P.armShare * max));
+  const handRows = Math.max(1, Math.round(0.5 / g.rowCm));
+  const armRows = Math.max(3, Math.round((P.armLength * wBall) / g.rowCm) - handRows - 2);
+  return {
+    source: 'template',
+    heightCm,
+    gauge: g,
+    head: {
+      shape, max, incRows: hr.incRows, plainRows: hr.plainRows, neck: 0, rows: hr.rows,
+      eyeRows: [e, e + 1], eyeGap: Math.max(4, Math.round(max * 0.15)), eyeMm: eyeSizeFor(max, 0),
+    },
+    body: doll.body,
+    arm: { sts: armSts, rows: armRows, hand: armSts + 2, handRows, attach: 'sewn' },
+    leg: { sts: legSts, rows: 1, foot, footRows: Math.max(2, Math.round(0.7 / g.rowCm)), bridge: 0, join: 'sewn', standing: false },
+  };
+}
+
 function ratioEyes(cal: Calibration, max: number, incRows: number, plainRows: number, rows: number) {
   const e = clamp(Math.round(rows * cal.eyeLineFromTop), incRows + 1, incRows + plainRows - 1);
   return { eyeRows: [e, e + 1] as [number, number], eyeGap: Math.max(4, Math.round(max * cal.eyeGapShare)), eyeMm: eyeSizeFromCurve(max, cal.eyeA, cal.eyeB) };

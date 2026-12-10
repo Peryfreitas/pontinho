@@ -64,7 +64,7 @@ export function validateProject(pieces: Piece[], placements: Placement[], ref: R
     if (!(a >= 1 && b >= a && b <= counts.length)) err(`placement on ${pl.onto}`, `rows ${a}–${b} are outside 1–${counts.length}`);
   }
 
-  const head = countsOf('head');
+  const head = countsOf('head') ?? countsOf('round_body');
   const headMax = head ? Math.max(...head) : undefined;
 
   // Wig cap = the head's widest round.

@@ -1,7 +1,7 @@
 /** The character's description, every field editable: filled from the picture, checked and changed by her. */
 import { createContext, useContext, useState, type ReactNode } from 'react';
 import {
-  defaultExtra, EXTRA_KINDS, EXTRA_PLACES, EXTRA_SHAPE,
+  BODY_PLANS, defaultExtra, EXTRA_KINDS, EXTRA_PLACES, EXTRA_SHAPE,
   type AccessorySpec, type AccessoryType, type CharacterSpec, type DetailSpec, type ExtraKind, type ExtraOutline, type ExtraSpec,
   type FaceSpec, type GarmentSpec, type GarmentType, type HairSpec, type HeadwearSpec, type HeadwearType, type Lang, type OutfitSpec,
   type PaletteColor,
@@ -228,6 +228,8 @@ export function CharacterForm({ character: ch, palette, onChange, lang, t, itemL
         <span className="cpick-label">{t('name')}</span>
         <input type="text" value={ch.name[lang]} onChange={(e) => up({ name: { pt: e.target.value, en: e.target.value } })} />
       </label>
+      <Pick label={t('plan')} value={ch.template} onChange={(v) => up({ template: v })} options={BODY_PLANS.map((p) => [p, t(`plan_${p}`)])} />
+      <p className="hint">{t(`planHint_${ch.template}`)}</p>
 
       <Section title={t('secBody')} open>
         {C('skin', ch.outfit.skin, req((v) => outfit({ skin: v, hands: ch.outfit.hands === ch.outfit.skin ? v : ch.outfit.hands })))}
@@ -398,7 +400,7 @@ export function CharacterForm({ character: ch, palette, onChange, lang, t, itemL
         >
           <option value="">{t('add')}</option>
           <optgroup label={t('garments')}>
-            {GARMENTS.filter((g) => g !== 'skirt' || !ch.garments.some((x) => x.type === 'skirt')).map((g) => (
+            {GARMENTS.filter((g) => ch.template === 'chibi_standing' && (g !== 'skirt' || !ch.garments.some((x) => x.type === 'skirt'))).map((g) => (
               <option key={g} value={`g:${g}`}>{itemLabel(g)}</option>
             ))}
           </optgroup>

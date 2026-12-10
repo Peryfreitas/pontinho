@@ -426,7 +426,7 @@ function placement(c: Ctx, xs: ExtraSpec, what: Msg): { placements: Placement[];
     head_sides: ['head', span(e[0] - 1, e[1] + 1, H)],
     forehead: ['head', span(e[0] - 4, e[0] - 2, H)],
     head_back: ['head', span(inc - 2, inc + 3, H)],
-    chin: ['head', span(H - 2, H, H)],
+    chin: ['head', c.ch.template === 'round_feet' ? span(e[1] + 5, e[1] + 7, H) : span(H - 2, H, H)],
     nose: ['head', span(e[1] + 1, e[1] + 3, H)],
     back: ['body', span(L.waistRow + 1, L.armRow, L.rows)],
     tail_spot: ['body', span(L.pre + 1, L.pre + 3, L.rows)],

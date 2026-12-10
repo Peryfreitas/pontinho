@@ -344,7 +344,8 @@ export default function App() {
   const discOdd = !!discGauge && (discGauge.rowCm < 0.1 || discGauge.rowCm > 1.5 || discGauge.stitchCm / discGauge.rowCm < 0.6 || discGauge.stitchCm / discGauge.rowCm > 1.7);
 
   const itemGroups: { title: UIKey; kind: string; items: { id: string; label: string }[] }[] = [
-    { title: 'garments', kind: 'garment', items: character.garments.map((g) => ({ id: g.id, label: itemLabel(g.type) })) },
+    // A round body has no garment pieces (its top is a colour of the ball).
+    { title: 'garments', kind: 'garment', items: character.template === 'chibi_standing' ? character.garments.map((g) => ({ id: g.id, label: itemLabel(g.type) })) : [] },
     { title: 'headwear', kind: 'headwear', items: character.headwear.map((h) => ({ id: h.id, label: itemLabel(h.type) })) },
     { title: 'accessories', kind: 'accessory', items: character.accessories.map((a) => ({ id: a.id, label: itemLabel(a.type) })) },
     { title: 'details', kind: 'detail', items: character.details.map((d) => ({ id: d.id, label: r.t({ key: 'recipe_number', p: { v: d.value } }) })) },
@@ -430,10 +431,11 @@ export default function App() {
             </label>
             <div className={`choices${entire ? ' muted' : ''}`}>
               <div className="chips">
-                {BODY_PARTS.filter((p) => p !== 'hair' || character.hair).map((p) => (
+                {BODY_PARTS.filter((p) => (p !== 'hair' || character.hair) && (p !== 'body' || character.template === 'chibi_standing')).map((p) => (
                   <label key={p} className={`chip${!entire && selection.includes(p) ? ' on' : ''}`}>
                     <input type="checkbox" disabled={entire} checked={!entire && selection.includes(p)} onChange={() => toggle(p)} />
-                    {t(p)}
+                    {/* On a round body the head is the whole ball, and the legs are feet. */}
+                    {t(character.template === 'round_feet' ? (p === 'head' ? 'roundBody' : p === 'legs' ? 'feet' : p) : p)}
                   </label>
                 ))}
               </div>
