@@ -350,5 +350,7 @@ select.add { padding: 0.45rem 0.6rem; border: 1px dashed var(--accent); border-r
 .canvas-box canvas.framing { touch-action: none; }
 .canvas-box.pinned { position: sticky; top: -0.9rem; z-index: 3; box-shadow: 0 8px 12px -10px rgb(43 35 33 / 0.45); }
 .canvas-box.armed { outline: 2px solid var(--accent, #b5462f); outline-offset: -2px; }
+.icard button.trace { justify-self: start; margin-bottom: 0.4rem; }
+.icard button.trace.on { background: var(--accent, #b5462f); color: #fff; border-color: transparent; }
 .canvas-box { position: relative; }
 .pin-note { position: absolute; left: 0.5rem; right: 0.5rem; bottom: 0.4rem; margin: 0; padding: 0.3rem 0.6rem; border-radius: 8px; background: rgb(255 255 255 / 0.92); font-size: 0.85rem; text-align: center; pointer-events: none; }

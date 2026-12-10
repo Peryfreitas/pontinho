@@ -77,3 +77,20 @@ export function picturePalette(swatches: Swatch[]): PaletteColor[] {
   }
   return out.map(({ id, hex, name }) => ({ id, hex, name }));
 }
+
+/** The palette colour for a colour measured on the picture: the nearest one if it is close, else a new picture colour. */
+export function paletteColourFor(hex: string, palette: PaletteColor[]): { id: string; palette: PaletteColor[] } {
+  const lab = hexToLab(hex);
+  let best: PaletteColor | null = null, bd = Infinity;
+  for (const c of palette) {
+    const l = hexToLab(c.hex);
+    const d = Math.hypot(l[0] - lab[0], l[1] - lab[1], l[2] - lab[2]);
+    if (d < bd) (bd = d), (best = c);
+  }
+  if (best && bd < 10) return { id: best.id, palette };
+  let n = 1;
+  while (palette.some((c) => c.id === `img${n}`)) n++;
+  const c: PaletteColor = { id: `img${n}`, hex, name: nameColor(hex) };
+  const fromPicture = palette.filter((p) => p.id.startsWith('img'));
+  return { id: c.id, palette: [...fromPicture, c, ...palette.filter((p) => !p.id.startsWith('img'))] };
+}

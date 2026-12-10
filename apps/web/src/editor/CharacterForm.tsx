@@ -12,6 +12,8 @@ export type T = (k: UIKey, p?: Record<string, string | number>) => string;
 
 /** Set by the picture editor: lets a colour be picked by tapping the picture. */
 export const PipetteContext = createContext<{ arm: (pick: (colorId: string) => void) => void; armed: boolean } | null>(null);
+/** With a picture: measure an extra part by tapping it there (the part's id; null stops). */
+export const TracerContext = createContext<{ trace: (id: string | null) => void; tracing: string | null } | null>(null);
 
 interface ColorPickProps {
   label: string;
@@ -168,6 +170,7 @@ interface FormProps {
 }
 
 export function CharacterForm({ character: ch, palette, onChange, lang, t, itemLabel, heightCm = 25 }: FormProps) {
+  const tracer = useContext(TracerContext);
   const up = (p: Partial<CharacterSpec>) => onChange({ ...ch, ...p });
   const outfit = (p: Partial<OutfitSpec>) => up({ outfit: { ...ch.outfit, ...p } });
   const face = (p: Partial<FaceSpec>) => up({ face: { ...ch.face, ...p } });
@@ -332,6 +335,11 @@ export function CharacterForm({ character: ch, palette, onChange, lang, t, itemL
           const kindName = itemLabel(`x_${x.kind}`);
           return card(x.id, x.name?.trim() || kindName, () => up({ extras: extras.filter((y) => y.id !== x.id) }), (
             <>
+              {tracer && (
+                <button type="button" className={`trace${tracer.tracing === x.id ? ' on' : ''}`} aria-pressed={tracer.tracing === x.id} onClick={() => tracer.trace(tracer.tracing === x.id ? null : x.id)}>
+                  {t(tracer.tracing === x.id ? 'traceCancel' : 'traceOnPicture')}
+                </button>
+              )}
               <label className="frow">
                 <span className="cpick-label">{t('extraName')}</span>
                 <input type="text" value={x.name ?? ''} placeholder={kindName} onChange={(e) => extra({ ...x, name: e.target.value || undefined })} />
@@ -380,7 +388,12 @@ export function CharacterForm({ character: ch, palette, onChange, lang, t, itemL
             if (kind === 'h') up({ headwear: [...ch.headwear, { id: uid(type, ch.headwear), type: type as HeadwearType, color: firstColor, ...(type === 'brim_hat' ? { brim: 'wide' as const } : {}) }] });
             if (kind === 'a') up({ accessories: [...ch.accessories, { id: uid(type, ch.accessories), type: type as AccessoryType, color: firstColor, ...(type === 'football' ? { accent: 'white', heldIn: 'right_hand' as const } : {}) }] });
             if (kind === 'd') up({ details: [...ch.details, { id: uid('number', ch.details), type: 'number', value: '1', color: 'white', on: 'front_and_back' }] });
-            if (kind === 'x') up({ extras: [...extras, defaultExtra(type as ExtraKind, H, uid(type, extras), extraColor(type as ExtraKind))] });
+            if (kind === 'x') {
+              // With a picture, she then taps the part on it to measure it.
+              const x = defaultExtra(type as ExtraKind, H, uid(type, extras), extraColor(type as ExtraKind));
+              up({ extras: [...extras, x] });
+              tracer?.trace(x.id);
+            }
           }}
         >
           <option value="">{t('add')}</option>

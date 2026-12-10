@@ -5,9 +5,11 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import { PALETTE, type CharacterSpec, type Lang, type PaletteColor } from '@pontinho/engine';
 import { autoMask, decodeMask, encodeMask, frameMask, measure, paintRegion, toLab, type CutMethod, type Img, type Mask, type Rect } from '../picture/analyze';
+import { paletteColourFor } from '../picture/colorNames';
 import { loadPicture } from '../picture/load';
+import { measurePart, partPixels, tracePart } from '../picture/parts';
 import { analyse, specFromAnalysis, type PictureWarning, type SavedPicture } from '../picture/toSpec';
-import { CharacterForm, PipetteContext, type T } from './CharacterForm';
+import { CharacterForm, PipetteContext, TracerContext, type T } from './CharacterForm';
 
 export interface EditorResult {
   character: CharacterSpec;
@@ -35,6 +37,7 @@ interface Pic {
 }
 
 const BG_TINT = [244, 239, 233];
+const MARK = [181, 70, 47];
 
 export function PictureEditor({ lang, t, itemLabel, heightCm, file, initial, onCancel, onDone }: Props) {
   const [pic, setPic] = useState<Pic | null>(null);
@@ -52,6 +55,10 @@ export function PictureEditor({ lang, t, itemLabel, heightCm, file, initial, onC
     initial ? { character: initial.character, palette: initial.palette } : null,
   );
   const [armed, setArmed] = useState<((id: string) => void) | null>(null);
+  // Measuring an extra part by tapping it: its id, whether the last tap found nothing, and the part found (shown).
+  const [tracing, setTracing] = useState<string | null>(null);
+  const [miss, setMiss] = useState(false);
+  const [shown, setShown] = useState<Uint8Array | null>(null);
   // The draft follows the picture's analysis until she edits the colours and parts.
   const [follow, setFollow] = useState(!!file);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -85,6 +92,7 @@ export function PictureEditor({ lang, t, itemLabel, heightCm, file, initial, onC
 
   const outline = useMemo(() => (pic && mask ? measure(mask, pic.img.width, pic.img.height, guides) : null), [pic, mask, guides]);
   const analysis = useMemo(() => (pic && mask ? analyse(pic.img, pic.lab, mask, guides) : null), [pic, mask, guides]);
+  const px = useMemo(() => (pic ? partPixels(pic.img) : null), [pic]);
   const measures = analysis?.measures ?? outline;
   const warned = (code: PictureWarning['code']) => !!analysis?.warnings.some((x) => x.code === code);
   const name = draft?.character.name ?? { pt: t('defaultName'), en: t('defaultName') };
@@ -101,14 +109,15 @@ export function PictureEditor({ lang, t, itemLabel, heightCm, file, initial, onC
     if (!pic) return;
     const fit = () => {
       const maxW = box.current?.clientWidth ?? 320;
-      const maxH = step === 2 ? Math.max(150, window.innerHeight * 0.22) : Math.max(200, window.innerHeight * 0.5);
+      // On the colours step the picture is kept small, except while she taps a part to measure (small parts need room).
+      const maxH = step === 2 && !tracing ? Math.max(150, window.innerHeight * 0.22) : Math.max(200, window.innerHeight * 0.5);
       const s = Math.min(maxW / pic.img.width, maxH / pic.img.height);
       setSize({ w: Math.round(pic.img.width * s), h: Math.round(pic.img.height * s) });
     };
     fit();
     window.addEventListener('resize', fit);
     return () => window.removeEventListener('resize', fit);
-  }, [pic, step]);
+  }, [pic, step, tracing]);
 
   // Draw: the picture with the background faded, and the guide lines on the proportions step.
   useEffect(() => {
@@ -123,7 +132,7 @@ export function PictureEditor({ lang, t, itemLabel, heightCm, file, initial, onC
       const a = data[i * 4 + 3] / 255;
       for (let k = 0; k < 3; k++) {
         const v = data[i * 4 + k] * a + 255 * (1 - a);
-        out.data[i * 4 + k] = mask[i] ? v : BG_TINT[k] + (v - BG_TINT[k]) * 0.18;
+        out.data[i * 4 + k] = mask[i] ? (step === 2 && shown?.[i] ? v + (MARK[k] - v) * 0.55 : v) : BG_TINT[k] + (v - BG_TINT[k]) * 0.18;
       }
       out.data[i * 4 + 3] = 255;
     }
@@ -158,7 +167,7 @@ export function PictureEditor({ lang, t, itemLabel, heightCm, file, initial, onC
       ctx.lineTo(measures.cx + measures.headW / 2, y);
       ctx.stroke();
     }
-  }, [pic, mask, step, measures, drag, frame]);
+  }, [pic, mask, step, measures, drag, frame, shown]);
 
   const at = (e: PointerEvent<HTMLCanvasElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
@@ -182,6 +191,23 @@ export function PictureEditor({ lang, t, itemLabel, heightCm, file, initial, onC
       if (!measures) return;
       const toNeck = Math.abs(y - measures.neck), toLegs = measures.legs === null ? Infinity : Math.abs(y - measures.legs);
       setGuides((g) => (toNeck <= toLegs ? { ...g, neck: Math.round(y) } : { ...g, legs: Math.round(y) }));
+    } else if (tracing && analysis && px && draft) {
+      // Measure the extra part she tapped, and fill in its card.
+      const x0 = draft.character.extras?.find((x) => x.id === tracing);
+      if (!x0) return setTracing(null);
+      const found = tracePart(pic.img, mask, x, y, 1, px);
+      if (!found) return setMiss(true);
+      const r = measurePart(x0.kind, pic.img, mask, found, analysis.measures, heightCm, { at: x0.at, count: x0.count }, 1, px);
+      setDraft((d) => {
+        if (!d) return d;
+        const c = paletteColourFor(r.hex, d.palette);
+        const extras = (d.character.extras ?? []).map((x) => (x.id === tracing ? { ...x, ...r.patch, color: c.id } : x));
+        return { palette: c.palette, character: { ...d.character, extras } };
+      });
+      setFollow(false);
+      setShown(found.region);
+      setMiss(false);
+      setTracing(null);
     } else if (armed && analysis) {
       const i = analysis.index[Math.floor(y) * pic.img.width + Math.floor(x)];
       if (i !== undefined && i !== 255) {
@@ -212,9 +238,16 @@ export function PictureEditor({ lang, t, itemLabel, heightCm, file, initial, onC
   };
 
   const pipette = useMemo(
-    () => (pic && analysis ? { arm: (pick: (id: string) => void) => setArmed(() => pick), armed: !!armed } : null),
+    () => (pic && analysis ? { arm: (pick: (id: string) => void) => (setArmed(() => pick), setTracing(null), setShown(null)), armed: !!armed } : null),
     [pic, analysis, armed],
   );
+  const tracer = useMemo(
+    () => (pic && analysis ? { trace: (id: string | null) => (setTracing(id), setArmed(null), setMiss(false), id && setShown(null)), tracing } : null),
+    [pic, analysis, tracing],
+  );
+  // Over the picture while she taps it; above the form otherwise (the picture is small then, and the note would hide
+  // the part just measured).
+  const note = tracing ? (miss ? 'tapMiss' : 'tapPart') : armed ? 'pickArmed' : null;
   const hasPicture = !!(file || initial?.picture);
   const steps = hasPicture ? (['stepCut', 'stepMeasure', 'stepParts'] as const) : (['stepParts'] as const);
   const m = measures;
@@ -238,22 +271,22 @@ export function PictureEditor({ lang, t, itemLabel, heightCm, file, initial, onC
         <div className="dialog-body">
           {hasPicture && (
             // On the colours step the picture stays in view while she scrolls the form, so the pipette can reach it.
-            <div className={`canvas-box${step === 2 ? ' pinned' : ''}${armed ? ' armed' : ''}`} ref={box}>
+            <div className={`canvas-box${step === 2 ? ' pinned' : ''}${armed || tracing ? ' armed' : ''}`} ref={box}>
               {error && <p className="callout warn">{t('pictureError')}</p>}
               {!pic && !error && <p className="hint">{t('loadingPicture')}</p>}
               {pic && (
                 <canvas
                   ref={canvas}
-                  className={`${armed || step < 2 ? 'tappable' : ''}${step === 0 && tool === 'frame' ? ' framing' : ''}`}
+                  className={`${armed || tracing || step < 2 ? 'tappable' : ''}${step === 0 && tool === 'frame' ? ' framing' : ''}`}
                   style={{ width: size.w, height: size.h }}
                   onPointerDown={tap}
                   onPointerMove={move}
                   onPointerUp={release}
                   onPointerCancel={() => setDrag(null)}
-                  aria-label={t(step === 0 ? 'cutHint' : step === 1 ? 'measureHint' : 'pickArmed')}
+                  aria-label={t(step === 0 ? 'cutHint' : step === 1 ? 'measureHint' : tracing ? 'tapPart' : 'pickArmed')}
                 />
               )}
-              {step === 2 && armed && <p className="pin-note">{t('pickArmed')}</p>}
+              {step === 2 && note && <p className="pin-note">{t(note)}</p>}
             </div>
           )}
 
@@ -349,7 +382,8 @@ export function PictureEditor({ lang, t, itemLabel, heightCm, file, initial, onC
 
           {step === 2 && draft && (
             <PipetteContext.Provider value={pipette}>
-              {hasPicture && <p className={armed ? 'callout note' : 'hint'}>{t(armed ? 'pickArmed' : 'partsHint')}</p>}
+            <TracerContext.Provider value={tracer}>
+              {hasPicture && <p className={armed || tracing || shown ? 'callout note' : 'hint'}>{t(note ?? (shown ? 'traced' : 'partsHint'))}</p>}
               <CharacterForm
                 character={draft.character}
                 palette={draft.palette}
@@ -362,6 +396,7 @@ export function PictureEditor({ lang, t, itemLabel, heightCm, file, initial, onC
                   setDraft({ ...draft, character });
                 }}
               />
+            </TracerContext.Provider>
             </PipetteContext.Provider>
           )}
         </div>

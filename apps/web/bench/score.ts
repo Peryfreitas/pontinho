@@ -10,6 +10,8 @@ export interface SceneResult {
   title: string;
   cut: { method: string; iouAuto: number; iouFrame: number; used: 'auto' | 'frame' };
   extras: { label: string; described: boolean }[];
+  /** Tapping each extra part (item 4): traced whole, and counted and placed right. */
+  taps?: { part: string; traced: boolean; count: [number, number | null] | null; at: [string, string] | null; size?: { length: [number, number]; width: [number, number] } | null }[];
   structure: { neckErr: number; legs: 'ok' | 'missed' | 'false legs' | number; proportions: [string, string]; headShape: [string, string]; hairCm: [number | null, number] } | null;
   roles: Record<string, { got: string | null; want: string | null; ok: boolean }>;
   skirt: { got: boolean; want: boolean };
@@ -50,6 +52,11 @@ export interface SceneScore {
   colours?: [ok: number, of: number];
   skirt?: boolean;
   extras: [described: number, of: number];
+  /** Parts traced whole by a tap; parts counted and placed right. */
+  taps?: [ok: number, of: number];
+  placed?: [ok: number, of: number];
+  /** Tapped parts whose card sizes (length, width) match those measured on the answer (within 15 % and 20 %, or 0.15 cm). */
+  sized?: [ok: number, of: number];
   warnedRight: [given: number, expected: number];
   falseAlarms: string[];
 }
@@ -64,6 +71,13 @@ export function scoreScene(r: SceneResult): SceneScore {
     warnedRight: [0, 0],
     falseAlarms: [],
   };
+  if (r.taps?.length) {
+    s.taps = [r.taps.filter((t) => t.traced).length, r.taps.length];
+    const placed = r.taps.map((t) => (t.count && t.count[1] !== null ? t.count[0] === t.count[1] : true) && (t.at ? t.at[0] === t.at[1] : true));
+    s.placed = [r.taps.filter((t, i) => t.traced && placed[i]).length, r.taps.length];
+    const near = ([got, want]: [number, number], share: number) => Math.abs(got - want) <= Math.max(0.15, share * want) + 1e-9;
+    s.sized = [r.taps.filter((t) => t.size && near(t.size.length, 0.15) && near(t.size.width, 0.2)).length, r.taps.length];
+  }
   const st = r.structure;
   if (st) {
     s.neck = st.neckErr <= 0.05;
@@ -117,6 +131,9 @@ export function totals(scores: SceneScore[]): Line[] {
     { key: 'extras', label: 'Extra elements described', ...sum((s) => s.extras) },
     { key: 'warned', label: 'Problems flagged (not a doll, cut off, two, small)', ...sum((s) => (s.warnedRight[1] ? s.warnedRight : undefined)) },
     { key: 'falseAlarms', label: 'False alarms', value: scores.reduce((a, s) => a + s.falseAlarms.length, 0), lowerIsBetter: true },
+    { key: 'taps', label: 'Parts traced whole by a tap', ...sum((s) => s.taps) },
+    { key: 'placed', label: 'Tapped parts also counted and placed right', ...sum((s) => s.placed) },
+    { key: 'sized', label: 'Tapped parts measured right (length, width)', ...sum((s) => s.sized) },
   ];
 }
 
@@ -135,6 +152,9 @@ export function changes(before: SceneScore, after: SceneScore): { better: string
   };
   pair('colours', before.colours, after.colours);
   pair('extras', before.extras, after.extras);
+  pair('taps', before.taps, after.taps);
+  pair('placed', before.placed, after.placed);
+  pair('sized', before.sized, after.sized);
   pair('warnings', before.warnedRight, after.warnedRight);
   const cut = after.cutUsed - before.cutUsed;
   if (cut >= 0.02) better.push(`cut-out ${before.cutUsed.toFixed(2)}→${after.cutUsed.toFixed(2)}`);

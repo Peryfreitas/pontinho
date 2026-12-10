@@ -5,9 +5,12 @@
  * ?run&save=baseline also stores the scores as bench/baseline.json, which later runs are compared with.
  * ?run&only=id,id runs some scenes; ?preview shows the drawings.
  */
-import { autoMask, frameMask, hexToLab, shapeClues, toLab, type Img, type Mask } from '../src/picture/analyze';
+import { defaultExtra } from '@pontinho/engine';
+import { autoMask, erode, frameMask, hexToLab, shapeClues, toLab, type Img, type Mask } from '../src/picture/analyze';
 import { loadPicture } from '../src/picture/load';
+import { measurePart, partPixels, tracePart } from '../src/picture/parts';
 import { analyse, specFromAnalysis } from '../src/picture/toSpec';
+import { TAPS } from './taps';
 import { SCENES as SCENES1, type Part, type Scene, type Style } from './scenes';
 import { SCENES2 } from './scenes2';
 import { changes, scoreScene, totals, type SceneResult, type SceneScore } from './score';
@@ -201,6 +204,32 @@ async function overlay(img: Img, pred: Mask, gt: Uint8Array | null, lines: { y: 
 
 const ROLES = ['hair', 'skin', 'top', 'bottom', 'legs', 'shoes'] as const;
 
+/** The pixel deepest inside a part (farthest from its edge): where a finger would tap it. */
+function innermost(part: Uint8Array, w: number, h: number): number {
+  const d = new Int32Array(w * h).fill(-1);
+  const queue: number[] = [];
+  for (let p = 0; p < w * h; p++) if (!part[p]) (d[p] = 0), queue.push(p);
+  let best = -1;
+  for (let i = 0; i < queue.length; i++) {
+    const p = queue[i], x = p % w, y = (p / w) | 0;
+    for (const q of [x > 0 ? p - 1 : -1, x < w - 1 ? p + 1 : -1, y > 0 ? p - w : -1, y < h - 1 ? p + w : -1])
+      if (q >= 0 && d[q] < 0) (d[q] = d[p] + 1), queue.push(q), (best = q);
+  }
+  return best;
+}
+
+/** The connected piece of `part` that contains `seed` (one horn of a pair). */
+function pieceAt(part: Uint8Array, w: number, h: number, seed: number): Uint8Array {
+  const out = new Uint8Array(w * h);
+  const stack = [seed];
+  out[seed] = 1;
+  while (stack.length) {
+    const p = stack.pop()!, x = p % w, y = (p / w) | 0;
+    for (const q of [x > 0 ? p - 1 : -1, x < w - 1 ? p + 1 : -1, y > 0 ? p - w : -1, y < h - 1 ? p + w : -1]) if (q >= 0 && part[q] && !out[q]) (out[q] = 1), stack.push(q);
+  }
+  return out;
+}
+
 async function runScene(sc: Scene) {
   const file = await renderFile(sc);
   const { img } = await loadPicture(file);
@@ -265,6 +294,74 @@ async function runScene(sc: Scene) {
       const d = want && got ? dE(want, got) : null;
       roles[r] = { got, want, dE: d, ok: want === null ? got === null : d !== null && d < 15 };
     }
+  // Tapping the scene's extra parts (item 4): the tap goes in the middle of the part, as a finger would.
+  const px = partPixels(img);
+  const taps = [];
+  for (const t of TAPS[sc.id] ?? []) taps.push(...(await (async () => {
+    const i = sc.parts.findIndex((p) => p.name === t.part);
+    if (i < 0 || !a) return [];
+    const truthAll = new Uint8Array(w * h);
+    for (let p = 0; p < w * h; p++) truthAll[p] = label[p] === i ? 1 : 0;
+    const at = innermost(truthAll, w, h);
+    // The answer is the one shape tapped (one horn of a pair, even when the two overlap), where it shows. Parts drawn
+    // as a chain of many small shapes (a whip, a tube) are one piece.
+    let truth = pieceAt(truthAll, w, h, at);
+    const els = sc.parts[i].shapes.match(/<[^>]+\/>/g) ?? [];
+    const alone = (shapes: string) => alphaMask(sceneSvg({ ...sc, parts: sc.parts.map((p, k) => (k === i ? { ...p, shapes } : p)) }, i), w, h);
+    const few = els.length <= 4 ? els : [];
+    for (let j = few.length - 1; j >= 0; j--) {
+      const one = await alone(few[j]);
+      if (!one[at]) continue;
+      // The shapes drawn after it of the same part cover it.
+      const above = j < few.length - 1 ? await alone(few.slice(j + 1).join('')) : null;
+      truth = truth.map((v, p) => (v && one[p] && !above?.[p] ? 1 : 0));
+      break;
+    }
+    // Its outline belongs to it in the answer key, but a fill stops at the outline (about 2 px here): the inside is
+    // what must be found.
+    let core = erode(truth, w, h, 2);
+    let coreN = 0, truthN = 0;
+    for (let p = 0; p < w * h; p++) (coreN += core[p]), (truthN += truth[p]);
+    if (coreN < 0.15 * truthN) (core = erode(truth, w, h, 1)), (coreN = core.reduce((s, v) => s + v, 0));
+    const tr = tracePart(img, mask, at % w, (at / w) | 0, 1, px);
+    let recall = 0, precision = 0;
+    if (tr) {
+      let hitCore = 0, hit = 0;
+      for (let p = 0; p < w * h; p++) if (tr.region[p]) (truth[p] && hit++, core[p] && hitCore++);
+      recall = coreN ? hitCore / coreN : 0;
+      precision = hit / tr.area;
+    }
+    // A missed part's map, for looking at it: # both, c the inside the tap missed, o its outline missed, r traced
+    // outside it, . the rest of the character.
+    let map: string[] | null = null;
+    if (!(tr && recall >= 0.85 && precision >= 0.85)) {
+      let x0 = w, y0 = h, x1 = 0, y1 = 0;
+      for (let p = 0; p < w * h; p++) if (truth[p] || tr?.region[p]) (x0 = Math.min(x0, p % w)), (x1 = Math.max(x1, p % w)), (y0 = Math.min(y0, (p / w) | 0)), (y1 = Math.max(y1, (p / w) | 0));
+      map = [];
+      for (let y = Math.max(0, y0 - 1); y <= Math.min(h - 1, y1 + 1); y++) {
+        let row = '';
+        for (let x = Math.max(0, x0 - 1); x <= Math.min(w - 1, x1 + 1); x++) {
+          const p = y * w + x, r = tr?.region[p];
+          row += p === at ? '*' : r && truth[p] ? '#' : core[p] ? 'c' : truth[p] ? 'o' : r ? 'r' : mask[p] ? '.' : ' ';
+        }
+        map.push(row);
+      }
+    }
+    const current = defaultExtra(t.kind, 20, 'x', 'white');
+    const r = tr ? measurePart(t.kind, img, mask, tr, a.measures, 20, current, 1, px) : null;
+    // The same measures taken on the answer without the outer half of its outline (the shape as drawn): the length
+    // and widest width the tap should give.
+    const m = a.measures;
+    const drawn = (sc.style.outline ? erode(truth, w, h, 1) : truth).map((v, p) => (v || core[p] ? 1 : 0));
+    const ideal = tr ? measurePart(t.kind, img, mask, { ...tr, region: drawn, area: drawn.reduce((n, v) => n + v, 0) }, m, 20, current, 1, px).patch : null;
+    const size = r && ideal ? { length: [r.patch.lengthCm, ideal.lengthCm], width: [r.patch.widthCm, ideal.widthCm] } : null;
+    return [{
+      part: t.part, kind: t.kind, traced: !!tr && recall >= 0.85 && precision >= 0.85, recall, precision, size,
+      count: r ? [r.patch.count, t.count ?? null] : null,
+      at: r && t.at ? [r.patch.at, t.at] : null,
+      patch: r?.patch ?? null, hex: r?.hex ?? null, want: sc.parts[i].color, map,
+    }];
+  })()));
   const lines = a ? [{ y: a.measures.neck, color: '#16a34a' }, ...(a.measures.legs !== null ? [{ y: a.measures.legs, color: '#f59e0b' }] : [])] : [];
   await overlay(img, mask, gt, lines, `${sc.id}.jpg`);
   if (useFrame) await overlay(img, auto.mask, gt, [], `${sc.id}-auto.jpg`);
@@ -272,7 +369,7 @@ async function runScene(sc: Scene) {
     id: sc.id, group: sc.group, title: sc.title, want: sc.want ?? null,
     cut: { method: auto.method, iouAuto, iouFrame, used: useFrame ? 'frame' : 'auto' },
     ms: { cut: t1 - t0, frame: t2 - t1, analyse: t3 - t2 },
-    parts, extras, structure, roles,
+    parts, extras, structure, roles, taps,
     skirt: { got: !!spec?.garments.some((g) => g.type === 'skirt'), want: sc.parts.some((p) => p.name === 'skirt') },
     warnings: a?.warnings?.map((x) => x.code) ?? [],
     clues: a ? { ...shapeClues(mask, w, h, a.measures), neckFound: a.measures.neckFound } : null,
